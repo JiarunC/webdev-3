@@ -1,0 +1,128 @@
+import { getSavedAverageForSetting } from '../services/storageService.js'
+
+const LENGTH_OPTIONS = [
+  { value: '10', label: '10', isIcon: false },
+  { value: '20', label: '20', isIcon: false },
+  { value: 'Infinite', label: 'all_inclusive', isIcon: true },
+]
+
+const DIFFICULTY_OPTIONS = [
+  { value: 'Casual', label: 'CASUAL' },
+  { value: 'Normal', label: 'NORMAL' },
+  { value: 'Indie', label: 'INDIE' },
+]
+
+export default function PreGameSetup({
+  gameLength,
+  difficulty,
+  onChangeLength,
+  onChangeDifficulty,
+  onStartQueue,
+  lockedCount,
+  gpuCount,
+  isBooting,
+}) {
+  const storedAvg = getSavedAverageForSetting(gameLength, difficulty)
+
+  const handleSubmit = (event) => {
+    event.preventDefault()
+    onStartQueue()
+  }
+
+  return (
+    <form className="setup-rack" onSubmit={handleSubmit}>
+      <header className="chassis-bar">
+        <h1 className="brand-title">HWGSR</h1>
+        <div className="chassis-specs">
+          <span className="chassis-tag" title="Loaded GPUs">
+            <span className="ms-icon" aria-hidden="true">developer_board</span>
+            <span>{gpuCount}</span>
+          </span>
+          <span className="chassis-tag" title="Mastered Games">
+            <span className="ms-icon" aria-hidden="true">lock</span>
+            <span>{lockedCount}</span>
+          </span>
+          <span className="chassis-tag chassis-tag--accent" title="Saved Average">
+            <span className="ms-icon" aria-hidden="true">equalizer</span>
+            <span>
+              {gameLength === 'Infinite'
+                ? '-'
+                : storedAvg !== null
+                  ? storedAvg.toLocaleString()
+                  : '--'}
+            </span>
+          </span>
+        </div>
+      </header>
+
+      <div className="setup-grid">
+        <div className="setup-module">
+          <h2 className="module-heading">ROUNDS</h2>
+          <div className="switch-bank">
+            {LENGTH_OPTIONS.map((opt) => (
+              <label
+                key={opt.value}
+                className={
+                  String(gameLength) === opt.value
+                    ? 'rack-switch rack-switch--active'
+                    : 'rack-switch'
+                }
+              >
+                <input
+                  type="radio"
+                  name="queueLength"
+                  value={opt.value}
+                  checked={String(gameLength) === opt.value}
+                  onChange={(e) =>
+                    onChangeLength(
+                      e.target.value === 'Infinite'
+                        ? 'Infinite'
+                        : Number(e.target.value)
+                    )
+                  }
+                />
+                {opt.isIcon ? (
+                  <span className="ms-icon switch-icon" aria-label="Infinite">
+                    {opt.label}
+                  </span>
+                ) : (
+                  <span className="switch-main">{opt.label}</span>
+                )}
+              </label>
+            ))}
+          </div>
+        </div>
+
+        <div className="setup-module">
+          <h2 className="module-heading">DIFFICULTY</h2>
+          <div className="switch-bank">
+            {DIFFICULTY_OPTIONS.map((opt) => (
+              <label
+                key={opt.value}
+                className={
+                  difficulty === opt.value
+                    ? 'rack-switch rack-switch--active'
+                    : 'rack-switch'
+                }
+              >
+                <input
+                  type="radio"
+                  name="difficulty"
+                  value={opt.value}
+                  checked={difficulty === opt.value}
+                  onChange={(e) => onChangeDifficulty(e.target.value)}
+                />
+                <span className="switch-main">{opt.label}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <button type="submit" className="primary-action-btn" disabled={isBooting}>
+        <span className="ms-icon" aria-hidden="true">play_arrow</span>
+        <span>{isBooting ? '...' : 'START'}</span>
+      </button>
+    </form>
+  )
+}
