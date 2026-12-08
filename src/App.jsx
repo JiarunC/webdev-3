@@ -28,6 +28,7 @@ import {
 import {
   calculateFinalRoundScore,
   evaluateGuessAccuracy,
+  isExactComputerBinarySearch,
 } from './utils/scoring.js'
 
 const INITIAL_FIELD_STATUS = {
@@ -97,6 +98,7 @@ export default function App() {
   const [isSnarkLoading, setIsSnarkLoading] = useState(false)
 
   const [lastRoundResult, setLastRoundResult] = useState(null)
+  const [binaryLabelsActive, setBinaryLabelsActive] = useState(false)
 
   const usedIdsRef = useRef(new Set())
   const preloadQueueRef = useRef([])
@@ -105,6 +107,9 @@ export default function App() {
   const targetSpecTierRef = useRef(specTier)
   const aiFactsCacheRef = useRef(new Map())
   const snarkReqIdRef = useRef(0)
+  const ramGuessHistoryRef = useRef([])
+  const diskGuessHistoryRef = useRef([])
+  const pendingNextRoundBinaryRef = useRef(false)
 
   useEffect(() => {
     targetDiffRef.current = difficulty
@@ -386,6 +391,15 @@ export default function App() {
       setMemoryGb(8)
       setStorageGb(40)
 
+      ramGuessHistoryRef.current = []
+      diskGuessHistoryRef.current = []
+      const canUseBinaryEasterEgg =
+        activeDiff === 'Casual' || activeDiff === 'Normal'
+      setBinaryLabelsActive(
+        canUseBinaryEasterEgg && pendingNextRoundBinaryRef.current
+      )
+      pendingNextRoundBinaryRef.current = false
+
       setScreen('playing')
       ensureAiFactsForGame(resolvedGame)
       if (preloadQueueRef.current[0]) {
@@ -410,6 +424,8 @@ export default function App() {
     setLastRoundResult(null)
     setLastSubmittedGuess(null)
     setErrorMessage('')
+    pendingNextRoundBinaryRef.current = false
+    setBinaryLabelsActive(false)
 
     const immediateFirst = popNextPreloadedGame(difficulty, specTier)
     if (immediateFirst) {
@@ -504,12 +520,54 @@ export default function App() {
       setDominantBrand(updatedDominant)
     }
 
+    const wasRamLocked = fieldStatus.memory === 'correct'
+    const wasDiskLocked = fieldStatus.storage === 'correct'
+
+    if (!wasRamLocked) {
+      ramGuessHistoryRef.current = [...ramGuessHistoryRef.current, effectiveRam]
+    }
+    if (!wasDiskLocked) {
+      diskGuessHistoryRef.current = [
+        ...diskGuessHistoryRef.current,
+        effectiveDisk,
+      ]
+    }
+
     const evalResult = evaluateGuessAccuracy({
       guessGpu: submittedGpu,
       guessMemGb: effectiveRam,
       guessStorageGb: effectiveDisk,
       targetSpecs: currentGame.specs,
     })
+
+    const isBinaryEasterEggEligible =
+      difficulty === 'Casual' || difficulty === 'Normal'
+
+    if (
+      isBinaryEasterEggEligible &&
+      !wasRamLocked &&
+      evalResult.memMatch &&
+      isExactComputerBinarySearch(
+        ramGuessHistoryRef.current,
+        currentGame.specs.memoryGb,
+        INITIAL_RAM_BOUNDS.max
+      )
+    ) {
+      pendingNextRoundBinaryRef.current = true
+    }
+
+    if (
+      isBinaryEasterEggEligible &&
+      !wasDiskLocked &&
+      evalResult.storageMatch &&
+      isExactComputerBinarySearch(
+        diskGuessHistoryRef.current,
+        currentGame.specs.storageGb,
+        INITIAL_DISK_BOUNDS.max
+      )
+    ) {
+      pendingNextRoundBinaryRef.current = true
+    }
 
     const nextFieldStatus = {
       gpu:
@@ -1000,6 +1058,7 @@ export default function App() {
               onSkipRound={handleSkipRound}
               snarkText={snarkText}
               isSnarkLoading={isSnarkLoading}
+              binaryLabels={binaryLabelsActive}
               disabled={false}
             />
           </div>
@@ -1013,6 +1072,7 @@ export default function App() {
             roundIndex={roundIndex}
             gameLength={gameLength}
             specTier={specTier}
+            binaryLabels={binaryLabelsActive}
             onNextRound={handleNextRound}
           />
         )}

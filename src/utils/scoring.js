@@ -7,6 +7,70 @@ const STREAK_BONUS_BY_PHASE = {
   6: 60,
 }
 
+export const BINARY_CHANNEL_LABELS = {
+  GPU: '01000111 01010000 01010101',
+  RAM: '01010010 01000001 01001101',
+  DISK: '01000100 01001001 01010011 01001011',
+}
+
+// Checks whether a sequence of guesses on [1..maxBound] follows an exact
+// computer binary search (accepting floor or ceil integer midpoints under
+// standard inclusive [low, high] or boundary-halving intervals) and lands on `target`.
+export function isExactComputerBinarySearch(guesses, target, maxBound) {
+  if (!Array.isArray(guesses) || guesses.length < 2) return false
+  if (guesses[guesses.length - 1] !== target) return false
+
+  for (let i = 0; i < guesses.length - 1; i += 1) {
+    if (guesses[i] === target) return false
+  }
+
+  let states = [
+    { low: 1, high: maxBound, mode: 'inclusive' },
+    { low: 0, high: maxBound, mode: 'boundary' },
+    { low: 1, high: maxBound, mode: 'boundary' },
+  ]
+
+  for (let i = 0; i < guesses.length; i += 1) {
+    const g = guesses[i]
+    const nextStates = []
+
+    for (const st of states) {
+      if (st.low > st.high) continue
+      const midFloor = Math.floor((st.low + st.high) / 2)
+      const midCeil = Math.ceil((st.low + st.high) / 2)
+      if (g !== midFloor && g !== midCeil) continue
+
+      if (i === guesses.length - 1) {
+        if (g === target) return true
+      } else if (g < target) {
+        nextStates.push({
+          low: st.mode === 'inclusive' ? g + 1 : g,
+          high: st.high,
+          mode: st.mode,
+        })
+      } else if (g > target) {
+        nextStates.push({
+          low: st.low,
+          high: st.mode === 'inclusive' ? g - 1 : g,
+          mode: st.mode,
+        })
+      }
+    }
+
+    const seen = new Set()
+    states = nextStates.filter((s) => {
+      const key = `${s.low},${s.high},${s.mode}`
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+
+    if (states.length === 0) return false
+  }
+
+  return false
+}
+
 function pickClosestByPerformance(guessGpu, candidates) {
   if (!Array.isArray(candidates) || candidates.length === 0) return null
   if (!guessGpu) return candidates[0]

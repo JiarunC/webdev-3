@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import GpuComboBox from './GpuComboBox.jsx'
 import { useDomClick } from '../hooks/useDomClick.js'
+import { BINARY_CHANNEL_LABELS } from '../utils/scoring.js'
 
 const RAM_FULL_MIN = 1
 const RAM_FULL_MAX = 64
@@ -44,6 +45,7 @@ export default function HardwareControls({
   onSkipRound,
   snarkText,
   isSnarkLoading,
+  binaryLabels = false,
   disabled,
 }) {
   const [ramDraft, setRamDraft] = useState(null)
@@ -134,7 +136,7 @@ export default function HardwareControls({
     }
   }
 
-  const handleRamInputBlur = () => {
+  const commitRamDraft = () => {
     if (ramDraft !== null) {
       const next =
         ramDraft.trim() === ''
@@ -142,6 +144,18 @@ export default function HardwareControls({
           : clampNumber(ramDraft, ramMin, ramMax)
       onChangeMemory(next)
       setRamDraft(null)
+    }
+  }
+
+  const handleRamInputBlur = () => {
+    commitRamDraft()
+  }
+
+  const handleRamInputKeyDown = (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      commitRamDraft()
+      event.currentTarget.blur()
     }
   }
 
@@ -156,7 +170,7 @@ export default function HardwareControls({
     }
   }
 
-  const handleDiskInputBlur = () => {
+  const commitDiskDraft = () => {
     if (diskDraft !== null) {
       const next =
         diskDraft.trim() === ''
@@ -164,6 +178,18 @@ export default function HardwareControls({
           : clampNumber(diskDraft, diskMin, diskMax)
       onChangeStorage(next)
       setDiskDraft(null)
+    }
+  }
+
+  const handleDiskInputBlur = () => {
+    commitDiskDraft()
+  }
+
+  const handleDiskInputKeyDown = (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      commitDiskDraft()
+      event.currentTarget.blur()
     }
   }
 
@@ -204,14 +230,21 @@ export default function HardwareControls({
   const ramNarrowed = ramMin > RAM_FULL_MIN || ramMax < RAM_FULL_MAX
   const diskNarrowed = diskMin > DISK_FULL_MIN || diskMax < DISK_FULL_MAX
 
+  const titleClass = binaryLabels
+    ? 'channel-title channel-title--binary'
+    : 'channel-title'
+  const gpuLabel = binaryLabels ? BINARY_CHANNEL_LABELS.GPU : 'GPU'
+  const ramLabel = binaryLabels ? BINARY_CHANNEL_LABELS.RAM : 'RAM'
+  const diskLabel = binaryLabels ? BINARY_CHANNEL_LABELS.DISK : 'DISK'
+
   return (
     <form className="hardware-controls-rack" onSubmit={handleFormSubmit}>
       <div className="controls-channels">
         <div className={getChannelClass('channel-box channel-box--gpu', fieldStatus.gpu)}>
           <div className="channel-label-row">
-            <span className="channel-title">
+            <span className={titleClass}>
               <span className="ms-icon" aria-hidden="true">developer_board</span>
-              GPU
+              <span>{gpuLabel}</span>
             </span>
           </div>
           <GpuComboBox
@@ -225,9 +258,9 @@ export default function HardwareControls({
 
         <div className={getChannelClass('channel-box', fieldStatus.memory)}>
           <div className="channel-label-row">
-            <label htmlFor="ram-number-input" className="channel-title">
+            <label htmlFor="ram-number-input" className={titleClass}>
               <span className="ms-icon" aria-hidden="true">memory</span>
-              RAM
+              <span>{ramLabel}</span>
             </label>
             <div className="channel-right-meta">
               <span
@@ -318,6 +351,7 @@ export default function HardwareControls({
                 value={ramDraft !== null ? ramDraft : memoryGb}
                 onChange={handleRamInputChange}
                 onBlur={handleRamInputBlur}
+                onKeyDown={handleRamInputKeyDown}
                 disabled={memLocked}
               />
               <div className="num-stepper-arrows">
@@ -352,9 +386,9 @@ export default function HardwareControls({
 
         <div className={getChannelClass('channel-box', fieldStatus.storage)}>
           <div className="channel-label-row">
-            <label htmlFor="storage-number-input" className="channel-title">
+            <label htmlFor="storage-number-input" className={titleClass}>
               <span className="ms-icon" aria-hidden="true">hard_drive</span>
-              DISK
+              <span>{diskLabel}</span>
             </label>
             <div className="channel-right-meta">
               <span
@@ -445,6 +479,7 @@ export default function HardwareControls({
                 value={diskDraft !== null ? diskDraft : storageGb}
                 onChange={handleDiskInputChange}
                 onBlur={handleDiskInputBlur}
+                onKeyDown={handleDiskInputKeyDown}
                 disabled={storageLocked}
               />
               <div className="num-stepper-arrows">

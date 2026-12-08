@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useDomClick } from '../hooks/useDomClick.js'
+import { BINARY_CHANNEL_LABELS } from '../utils/scoring.js'
 
 export default function RoundScorePanel({
   game,
@@ -8,6 +9,7 @@ export default function RoundScorePanel({
   roundIndex,
   gameLength,
   specTier = 'MIN',
+  binaryLabels = false,
   onNextRound,
 }) {
   const [infoPinned, setInfoPinned] = useState(false)
@@ -77,6 +79,8 @@ export default function RoundScorePanel({
       : 'SKIPPED'
   }
 
+  const partClass = binaryLabels ? 'comp-part comp-part--binary' : 'comp-part'
+
   return (
     <form className="round-score-panel" onSubmit={handleSubmit}>
       <header className="result-header-bar">
@@ -118,7 +122,9 @@ export default function RoundScorePanel({
         </div>
 
         <div className="comp-row">
-          <span className="comp-part">GPU</span>
+          <span className={partClass}>
+            {binaryLabels ? BINARY_CHANNEL_LABELS.GPU : 'GPU'}
+          </span>
           <span className="comp-guess">
             {noGuessMade ? '-' : result.guessGpu.shortModel}
           </span>
@@ -154,7 +160,9 @@ export default function RoundScorePanel({
         </div>
 
         <div className="comp-row">
-          <span className="comp-part">RAM</span>
+          <span className={partClass}>
+            {binaryLabels ? BINARY_CHANNEL_LABELS.RAM : 'RAM'}
+          </span>
           <span className="comp-guess">
             {noGuessMade ? '-' : `${result.guessMemGb} GB`}
           </span>
@@ -163,7 +171,9 @@ export default function RoundScorePanel({
         </div>
 
         <div className="comp-row">
-          <span className="comp-part">DISK</span>
+          <span className={partClass}>
+            {binaryLabels ? BINARY_CHANNEL_LABELS.DISK : 'DISK'}
+          </span>
           <span className="comp-guess">
             {noGuessMade ? '-' : `${result.guessStorageGb} GB`}
           </span>
