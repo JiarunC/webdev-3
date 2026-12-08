@@ -199,9 +199,17 @@
   color: var(--accent-gold);
 }
 
+.chassis-tag .chassis-tag-inline-icon {
+  color: inherit;
+}
+
 .chassis-tag--accent {
   border-color: var(--accent-ochre);
   color: var(--accent-amber);
+}
+
+.chassis-tag--tier {
+  color: var(--text-main);
 }
 
 .chassis-tag--clickable {
@@ -265,7 +273,7 @@
 
 .setup-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 0.9fr 1.05fr 1.2fr;
   gap: 14px;
 }
 
@@ -282,6 +290,10 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 10px;
+}
+
+.switch-bank--two {
+  grid-template-columns: repeat(2, 1fr);
 }
 
 .rack-switch {
@@ -1338,6 +1350,28 @@
   text-box-edge: cap alphabetic;
 }
 
+.result-badges-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.result-tier-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 10px;
+  background-color: var(--sec-slate);
+  border: 2px solid var(--border-subtle);
+  font-size: 13px;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--text-main);
+  text-box-trim: trim-both;
+  text-box-edge: cap alphabetic;
+}
+
 .result-badge {
   display: inline-flex;
   align-items: center;
@@ -1801,6 +1835,34 @@
   padding: 10px 14px;
   background-color: var(--sec-plum);
   border-bottom: 1px solid var(--border-primary);
+}
+
+.locked-modal-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background-color: #1d202b;
+  border-bottom: 1px solid var(--border-primary);
+}
+
+.locked-modal-tab {
+  padding: 8px 12px;
+  background-color: transparent;
+  border: none;
+  border-right: 1px solid var(--border-subtle);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.locked-modal-tab:last-child {
+  border-right: none;
+}
+
+.locked-modal-tab--active {
+  background-color: var(--sec-indigo);
+  color: var(--accent-amber);
 }
 
 .locked-modal-body {

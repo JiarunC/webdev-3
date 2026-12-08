@@ -1,6 +1,7 @@
 export default function SessionSummary({
   gameLength,
   difficulty,
+  specTier = 'MIN',
   totalScore,
   history,
   averageOutcome,
@@ -21,10 +22,26 @@ export default function SessionSummary({
       <header className="chassis-bar">
         <h1 className="brand-title">RESULTS</h1>
         <div className="chassis-specs">
-          <span className="chassis-tag">
-            {gameLength === 'Infinite' ? `INF (${gamesPlayed})` : gameLength}
+          <span
+            className="chassis-tag"
+            title={gameLength === 'Infinite' ? 'Infinite Rounds' : 'Rounds'}
+          >
+            {gameLength === 'Infinite' ? (
+              <>
+                <span
+                  className="ms-icon chassis-tag-inline-icon"
+                  aria-hidden="true"
+                >
+                  all_inclusive
+                </span>
+                <span>({gamesPlayed})</span>
+              </>
+            ) : (
+              gameLength
+            )}
           </span>
           <span className="chassis-tag">{difficulty.toUpperCase()}</span>
+          <span className="chassis-tag chassis-tag--tier">{specTier}</span>
         </div>
       </header>
 

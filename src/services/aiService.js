@@ -71,29 +71,105 @@ export async function fetchPhase5GameFacts(game) {
   return results
 }
 
-export async function fetchWrongGuessSnark({
-  gameName,
+function joinNaturalList(items, conjunction = 'and') {
+  if (items.length === 0) return ''
+  if (items.length === 1) return items[0]
+  if (items.length === 2) return `${items[0]} ${conjunction} ${items[1]}`
+  return `${items.slice(0, -1).join(', ')}, ${conjunction} ${items[items.length - 1]}`
+}
+
+export function buildWrongGuessSnarkContext({
   guessedGpu,
   guessedRam,
   guessedStorage,
+  gpuCorrect = false,
+  ramCorrect = false,
+  storageCorrect = false,
+}) {
+  const wrongParts = []
+  const wrongCategories = []
+  const correctCategories = []
+
+  if (!gpuCorrect) {
+    wrongParts.push(`"${guessedGpu}" GPU`)
+    wrongCategories.push('GPU')
+  } else {
+    correctCategories.push('GPU (graphics card)')
+  }
+
+  if (!ramCorrect) {
+    wrongParts.push(`${guessedRam}GB RAM`)
+    wrongCategories.push('RAM')
+  } else {
+    correctCategories.push('RAM (memory)')
+  }
+
+  if (!storageCorrect) {
+    wrongParts.push(`${guessedStorage}GB disk space`)
+    wrongCategories.push('disk space')
+  } else {
+    correctCategories.push('disk space (storage)')
+  }
+
+  const wrongGuessSummary = joinNaturalList(wrongParts, 'and')
+  const wrongCategoryLabel = joinNaturalList(wrongCategories, 'and')
+  const correctCategoryLabel = joinNaturalList(correctCategories, 'or')
+
+  const restrictionRule =
+    correctCategories.length > 0
+      ? `Mock ONLY their ${wrongCategoryLabel}; do NOT mention, tease, or criticize ${correctCategoryLabel} because they guessed that right.`
+      : 'Mock their wrong hardware guess.'
+
+  return {
+    hasWrongFields: wrongParts.length > 0,
+    wrongGuessSummary,
+    wrongCategoryLabel,
+    restrictionRule,
+  }
+}
+
+export async function fetchWrongGuessSnark({
+  gameName,
+  specTier = 'MIN',
+  guessedGpu,
+  guessedRam,
+  guessedStorage,
+  gpuCorrect = false,
+  ramCorrect = false,
+  storageCorrect = false,
   phase,
 }) {
+  const snarkContext = buildWrongGuessSnarkContext({
+    guessedGpu,
+    guessedRam,
+    guessedStorage,
+    gpuCorrect,
+    ramCorrect,
+    storageCorrect,
+  })
+
+  if (!snarkContext.hasWrongFields) {
+    return ''
+  }
+
+  const specTierLabel = specTier === 'REC' ? 'recommended' : 'minimum'
   const templateFn =
     WRONG_GUESS_SNARK_PROMPTS[
       Math.floor(Math.random() * WRONG_GUESS_SNARK_PROMPTS.length)
     ]
   const prompt = templateFn({
     gameName,
-    guessedGpu,
-    guessedRam,
-    guessedStorage,
+    specTierLabel,
+    wrongGuessSummary: snarkContext.wrongGuessSummary,
+    wrongCategoryLabel: snarkContext.wrongCategoryLabel,
+    restrictionRule: snarkContext.restrictionRule,
     phase,
   })
 
   try {
     const text = await queryAiEndpoint(prompt)
-    return text || 'Spec mismatch. Advancing signal phase.'
+    return text || `Wrong ${snarkContext.wrongCategoryLabel}. Advancing phase.`
   } catch {
-    return 'Spec mismatch. Your hardware intuition needs recalibration.'
+    return `Wrong ${snarkContext.wrongCategoryLabel}. Recalibrate and try again.`
   }
 }

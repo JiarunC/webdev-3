@@ -26,16 +26,17 @@ export const PHASE_5_PROMPTS = [
 ]
 
 // Predefined snarky prompt templates used upon a wrong guess.
+// Only wrong fields are included in `wrongGuessSummary` and `wrongCategoryLabel`.
 export const WRONG_GUESS_SNARK_PROMPTS = [
-  ({ gameName, guessedGpu, guessedRam, guessedStorage }) =>
-    `Write a brutal, dry, snarky remark in maximum 10 words roasting someone who guessed "${guessedGpu}", ${guessedRam}GB RAM, and ${guessedStorage}GB storage for "${gameName}". Never spoil the real specs. No emojis.`,
+  ({ gameName, specTierLabel = 'minimum', wrongGuessSummary, wrongCategoryLabel, restrictionRule }) =>
+    `Write a brutal, dry, snarky remark in maximum 10 words roasting someone who guessed ${wrongGuessSummary} for "${gameName}" (${specTierLabel} PC specs). ${restrictionRule} Focus strictly on ${wrongCategoryLabel}. Never spoil the real specs. No emojis.`,
 
-  ({ gameName, guessedGpu, phase }) =>
-    `Write a deadpan sarcastic 10-word roast mocking a player who picked "${guessedGpu}" on phase ${phase} for "${gameName}". Do not reveal real specs. No emojis.`,
+  ({ gameName, specTierLabel = 'minimum', wrongGuessSummary, wrongCategoryLabel, restrictionRule, phase }) =>
+    `Write a deadpan sarcastic 10-word roast mocking a player's wrong ${specTierLabel} ${wrongCategoryLabel} guess (${wrongGuessSummary}) on phase ${phase} for "${gameName}". ${restrictionRule} Do not reveal real specs. No emojis.`,
 
-  ({ gameName, guessedRam, guessedStorage }) =>
-    `In maximum 10 words, make a sharp snarky remark mocking a guess of ${guessedRam}GB RAM and ${guessedStorage}GB disk space for "${gameName}". Never state the actual numbers. No emojis.`,
+  ({ gameName, specTierLabel = 'minimum', wrongGuessSummary, wrongCategoryLabel, restrictionRule }) =>
+    `In maximum 10 words, make a sharp snarky remark mocking ONLY the wrong ${specTierLabel} ${wrongCategoryLabel} guess of ${wrongGuessSummary} for "${gameName}". ${restrictionRule} Never state the actual numbers. No emojis.`,
 
-  ({ gameName, guessedGpu, guessedStorage }) =>
-    `Give a dry 9-word hardware elitist roast about guessing "${guessedGpu}" and ${guessedStorage}GB for "${gameName}". Do not give away the answer. No emojis.`,
+  ({ gameName, specTierLabel = 'minimum', wrongGuessSummary, restrictionRule }) =>
+    `Give a dry 9-word hardware elitist roast about guessing ${wrongGuessSummary} as the ${specTierLabel} spec for "${gameName}". ${restrictionRule} Do not give away the answer. No emojis.`,
 ]

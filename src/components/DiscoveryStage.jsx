@@ -10,6 +10,7 @@ export default function DiscoveryStage({
   roundElapsedSec,
   roundIndex,
   gameLength,
+  specTier = 'MIN',
   totalScore,
   streakCount,
   aiFacts,
@@ -134,6 +135,12 @@ export default function DiscoveryStage({
         </div>
 
         <div className="queue-telemetry-right">
+          <span
+            className="telemetry-chip"
+            title={specTier === 'REC' ? 'Recommended Specs' : 'Minimum Specs'}
+          >
+            <span>{specTier}</span>
+          </span>
           <span className="telemetry-chip" title="Streak">
             <span className="ms-icon" aria-hidden="true">local_fire_department</span>
             <span>{streakCount}</span>

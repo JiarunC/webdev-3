@@ -1,9 +1,20 @@
-const LOCKED_GAMES_KEY = 'hwgsr_locked_games_p1_p2'
+const LOCKED_GAMES_MIN_KEY = 'hwgsr_locked_games_p1_p2'
+const LOCKED_GAMES_REC_KEY = 'hwgsr_locked_games_p1_p2_rec'
 const LOCKED_GAMES_META_KEY = 'hwgsr_locked_games_details'
 const AVERAGES_MAP_KEY = 'hwgsr_setting_averages'
 const AVERAGES_META_KEY = 'hwgsr_setting_runs'
 const BRAND_PICKS_KEY = 'hwgsr_gpu_brand_picks'
 const BRAND_WINDOW_SIZE = 10
+
+export function normalizeSpecTier(specTier) {
+  return specTier === 'REC' ? 'REC' : 'MIN'
+}
+
+function getLockedStorageKey(specTier = 'MIN') {
+  return normalizeSpecTier(specTier) === 'REC'
+    ? LOCKED_GAMES_REC_KEY
+    : LOCKED_GAMES_MIN_KEY
+}
 
 export function computeDominantBrand(picks) {
   if (!Array.isArray(picks) || picks.length < 3) return null
@@ -52,15 +63,30 @@ export function recordGpuBrandPick(manufacturer) {
   return computeDominantBrand(updated)
 }
 
-export function formatSettingStorageKey(gameLength, difficulty) {
+function getLengthStoragePrefix(gameLength) {
+  const num = Number(gameLength)
+  if (num === 5) return 'Short-5-Game'
+  if (num === 10) return 'Short-10-Game'
+  return `Long-${num}-Game`
+}
+
+export function formatSettingStorageKey(gameLength, difficulty, specTier = 'MIN') {
   if (gameLength === 'Infinite') return null
-  const prefix = Number(gameLength) === 10 ? 'Short-10-Game' : 'Long-20-Game'
+  const prefix = getLengthStoragePrefix(gameLength)
+  const tier = normalizeSpecTier(specTier)
+  return `${prefix}-${difficulty}-${tier}`
+}
+
+function formatLegacyMinStorageKey(gameLength, difficulty) {
+  if (gameLength === 'Infinite') return null
+  const prefix = getLengthStoragePrefix(gameLength)
   return `${prefix}-${difficulty}`
 }
 
-export function getLockedGameIds() {
+export function getLockedGameIds(specTier = 'MIN') {
+  const storageKey = getLockedStorageKey(specTier)
   try {
-    const raw = localStorage.getItem(LOCKED_GAMES_KEY)
+    const raw = localStorage.getItem(storageKey)
     if (!raw) return new Set()
     const parsed = JSON.parse(raw)
     if (Array.isArray(parsed)) {
@@ -97,13 +123,14 @@ export function cacheLockedGameDetails(game) {
   }
 }
 
-export function saveLockedGame(game) {
+export function saveLockedGame(game, specTier = 'MIN') {
   const gameId = typeof game === 'object' ? game?.id : game
-  if (!gameId) return getLockedGameIds()
-  const existing = getLockedGameIds()
+  if (!gameId) return getLockedGameIds(specTier)
+  const storageKey = getLockedStorageKey(specTier)
+  const existing = getLockedGameIds(specTier)
   existing.add(Number(gameId))
   try {
-    localStorage.setItem(LOCKED_GAMES_KEY, JSON.stringify(Array.from(existing)))
+    localStorage.setItem(storageKey, JSON.stringify(Array.from(existing)))
   } catch {
     // Ignore storage quota errors
   }
@@ -113,12 +140,12 @@ export function saveLockedGame(game) {
   return existing
 }
 
-export function saveLockedGameId(gameId) {
-  return saveLockedGame(gameId)
+export function saveLockedGameId(gameId, specTier = 'MIN') {
+  return saveLockedGame(gameId, specTier)
 }
 
-export function getLockedGamesEntries() {
-  const ids = Array.from(getLockedGameIds())
+export function getLockedGamesEntries(specTier = 'MIN') {
+  const ids = Array.from(getLockedGameIds(specTier))
   const metaMap = getLockedGamesMetaMap()
   const entries = []
   const missingIds = []
@@ -149,15 +176,32 @@ export function getAllSavedAverages() {
   }
 }
 
-export function getSavedAverageForSetting(gameLength, difficulty) {
-  const key = formatSettingStorageKey(gameLength, difficulty)
+export function getSavedAverageForSetting(gameLength, difficulty, specTier = 'MIN') {
+  const tier = normalizeSpecTier(specTier)
+  const key = formatSettingStorageKey(gameLength, difficulty, tier)
   if (!key) return null
   const averages = getAllSavedAverages()
-  return typeof averages[key] === 'number' ? averages[key] : null
+  if (typeof averages[key] === 'number') {
+    return averages[key]
+  }
+  // Preserve pre-existing MIN averages saved before MIN/REC key split
+  if (tier === 'MIN') {
+    const legacyKey = formatLegacyMinStorageKey(gameLength, difficulty)
+    if (legacyKey && typeof averages[legacyKey] === 'number') {
+      return averages[legacyKey]
+    }
+  }
+  return null
 }
 
-export function recordCompletedSessionScore(gameLength, difficulty, totalScore) {
-  const key = formatSettingStorageKey(gameLength, difficulty)
+export function recordCompletedSessionScore(
+  gameLength,
+  difficulty,
+  specTier = 'MIN',
+  totalScore = 0
+) {
+  const tier = normalizeSpecTier(specTier)
+  const key = formatSettingStorageKey(gameLength, difficulty, tier)
   if (!key) {
     return {
       saved: false,
@@ -179,8 +223,19 @@ export function recordCompletedSessionScore(gameLength, difficulty, totalScore) 
     runsMap = {}
   }
 
-  const prevAvg = typeof averages[key] === 'number' ? averages[key] : null
-  const prevRuns = typeof runsMap[key] === 'number' ? runsMap[key] : 0
+  let prevAvg = typeof averages[key] === 'number' ? averages[key] : null
+  let prevRuns = typeof runsMap[key] === 'number' ? runsMap[key] : 0
+
+  // Migrate legacy un-suffixed MIN record if present
+  if (prevAvg === null && tier === 'MIN') {
+    const legacyKey = formatLegacyMinStorageKey(gameLength, difficulty)
+    if (legacyKey && typeof averages[legacyKey] === 'number') {
+      prevAvg = averages[legacyKey]
+      prevRuns = typeof runsMap[legacyKey] === 'number' ? runsMap[legacyKey] : 1
+      delete averages[legacyKey]
+      delete runsMap[legacyKey]
+    }
+  }
 
   const nextRuns = prevRuns + 1
   const exactNewAvg =

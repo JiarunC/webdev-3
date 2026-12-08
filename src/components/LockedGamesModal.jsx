@@ -1,14 +1,27 @@
 import { useEffect, useRef, useState } from 'react'
-import { useDomClick } from '../hooks/useDomClick.js'
+import { useDelegatedClick, useDomClick } from '../hooks/useDomClick.js'
 import { fetchGameSummaryById } from '../services/rawgService.js'
 import {
   cacheLockedGameDetails,
   getLockedGamesEntries,
+  normalizeSpecTier,
 } from '../services/storageService.js'
 
-export default function LockedGamesModal({ onClose }) {
-  const [{ entries, missingIds }] = useState(() => getLockedGamesEntries())
-  const [games, setGames] = useState(entries)
+export default function LockedGamesModal({ initialTier = 'MIN', onClose }) {
+  const [activeTier, setActiveTier] = useState(() =>
+    normalizeSpecTier(initialTier)
+  )
+  const [tierData, setTierData] = useState(() => {
+    const minInfo = getLockedGamesEntries('MIN')
+    const recInfo = getLockedGamesEntries('REC')
+    return {
+      MIN: minInfo.entries,
+      REC: recInfo.entries,
+      missingIds: Array.from(
+        new Set([...minInfo.missingIds, ...recInfo.missingIds])
+      ),
+    }
+  })
   const panelRef = useRef(null)
 
   useEffect(() => {
@@ -22,11 +35,11 @@ export default function LockedGamesModal({ onClose }) {
   }, [onClose])
 
   useEffect(() => {
-    if (missingIds.length === 0) return undefined
+    if (tierData.missingIds.length === 0) return undefined
     let active = true
 
     Promise.all(
-      missingIds.map((id) =>
+      tierData.missingIds.map((id) =>
         fetchGameSummaryById(id)
           .then((summary) => {
             cacheLockedGameDetails(summary)
@@ -40,16 +53,18 @@ export default function LockedGamesModal({ onClose }) {
         fetched.filter(Boolean).map((item) => [Number(item.id), item])
       )
       if (byId.size > 0) {
-        setGames((prev) =>
-          prev.map((entry) => byId.get(Number(entry.id)) || entry)
-        )
+        setTierData((prev) => ({
+          ...prev,
+          MIN: prev.MIN.map((entry) => byId.get(Number(entry.id)) || entry),
+          REC: prev.REC.map((entry) => byId.get(Number(entry.id)) || entry),
+        }))
       }
     })
 
     return () => {
       active = false
     }
-  }, [missingIds])
+  }, [tierData.missingIds])
 
   const backdropRef = useDomClick((event) => {
     if (panelRef.current && !panelRef.current.contains(event.target)) {
@@ -61,6 +76,15 @@ export default function LockedGamesModal({ onClose }) {
     onClose()
   })
 
+  const tabsRef = useDelegatedClick('[data-lock-tier]', (target) => {
+    const picked = target.getAttribute('data-lock-tier')
+    if (picked === 'MIN' || picked === 'REC') {
+      setActiveTier(picked)
+    }
+  })
+
+  const games = tierData[activeTier] || []
+
   return (
     <div
       className="modal-backdrop"
@@ -71,7 +95,9 @@ export default function LockedGamesModal({ onClose }) {
     >
       <div className="locked-modal-panel" ref={panelRef}>
         <header className="locked-modal-header">
-          <h2 className="module-heading">LOCKED GAMES ({games.length})</h2>
+          <h2 className="module-heading">
+            LOCKED GAMES ({games.length})
+          </h2>
           <button
             type="button"
             ref={closeBtnRef}
@@ -82,6 +108,31 @@ export default function LockedGamesModal({ onClose }) {
             <span className="ms-icon" aria-hidden="true">close</span>
           </button>
         </header>
+
+        <div className="locked-modal-tabs" ref={tabsRef}>
+          <button
+            type="button"
+            data-lock-tier="MIN"
+            className={
+              activeTier === 'MIN'
+                ? 'locked-modal-tab locked-modal-tab--active'
+                : 'locked-modal-tab'
+            }
+          >
+            MINIMUM ({tierData.MIN.length})
+          </button>
+          <button
+            type="button"
+            data-lock-tier="REC"
+            className={
+              activeTier === 'REC'
+                ? 'locked-modal-tab locked-modal-tab--active'
+                : 'locked-modal-tab'
+            }
+          >
+            RECOMMENDED ({tierData.REC.length})
+          </button>
+        </div>
 
         <div className="locked-modal-body">
           {games.length === 0 ? (

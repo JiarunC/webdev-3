@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
 import DebugSidebar from './components/DebugSidebar.jsx'
 import DevConsoleOverlay from './components/DevConsoleOverlay.jsx'
@@ -13,7 +13,9 @@ import { fetchPhase5GameFacts, fetchWrongGuessSnark } from './services/aiService
 import {
   fetchValidRandomGame,
   getPageRangeForDifficulty,
+  hasSpecsForTier,
   preloadGameMediaAssets,
+  resolveGameForSpecTier,
 } from './services/rawgService.js'
 import {
   getDominantGpuBrand,
@@ -37,8 +39,9 @@ const INITIAL_RAM_BOUNDS = { min: 1, max: 64 }
 const INITIAL_DISK_BOUNDS = { min: 1, max: 250 }
 const PRELOAD_BUFFER_TARGET = 3
 
-function isGameInDifficultyRange(game, activeDiff) {
+function isGameMatchingConfig(game, activeDiff, activeSpecTier) {
   if (!game) return false
+  if (!hasSpecsForTier(game, activeSpecTier)) return false
   if (typeof game.sourcePage !== 'number') return true
   const { minPage, maxPage } = getPageRangeForDifficulty(activeDiff)
   return game.sourcePage >= minPage && game.sourcePage <= maxPage
@@ -47,11 +50,20 @@ function isGameInDifficultyRange(game, activeDiff) {
 export default function App() {
   const [gpuCatalog, setGpuCatalog] = useState([])
   const [isBooting, setIsBooting] = useState(true)
-  const [lockedIds, setLockedIds] = useState(() => getLockedGameIds())
+  const [lockVersion, setLockVersion] = useState(0)
   const [dominantBrand, setDominantBrand] = useState(() => getDominantGpuBrand())
 
-  const [gameLength, setGameLength] = useState(10)
+  const [gameLength, setGameLength] = useState(5)
   const [difficulty, setDifficulty] = useState('Casual')
+  const [specTier, setSpecTier] = useState('MIN')
+
+  const lockedIds = useMemo(
+    () => {
+      void lockVersion
+      return getLockedGameIds(specTier)
+    },
+    [specTier, lockVersion]
+  )
 
   const [screen, setScreen] = useState('setup')
   const [errorMessage, setErrorMessage] = useState('')
@@ -89,12 +101,14 @@ export default function App() {
   const preloadQueueRef = useRef([])
   const inFlightPreloadRef = useRef(null)
   const targetDiffRef = useRef(difficulty)
+  const targetSpecTierRef = useRef(specTier)
   const aiFactsCacheRef = useRef(new Map())
   const snarkReqIdRef = useRef(0)
 
   useEffect(() => {
     targetDiffRef.current = difficulty
-  }, [difficulty])
+    targetSpecTierRef.current = specTier
+  }, [difficulty, specTier])
 
   useEffect(() => {
     let mounted = true
@@ -187,20 +201,32 @@ export default function App() {
   )
 
   const pumpPreloadQueue = useCallback(
-    function pump(activeDiff, currentCatalog) {
+    function pump(activeDiff, activeTier, currentCatalog, retryCount = 0) {
       if (!Array.isArray(currentCatalog) || currentCatalog.length === 0) return
 
-      const lockedNow = getLockedGameIds()
-      preloadQueueRef.current = preloadQueueRef.current.filter(
-        (g) =>
-          g &&
-          !lockedNow.has(g.id) &&
-          !usedIdsRef.current.has(g.id) &&
-          isGameInDifficultyRange(g, activeDiff)
-      )
+      const lockedNow = getLockedGameIds(activeTier)
+      preloadQueueRef.current = preloadQueueRef.current
+        .filter(
+          (g) =>
+            g &&
+            !lockedNow.has(g.id) &&
+            !usedIdsRef.current.has(g.id) &&
+            isGameMatchingConfig(g, activeDiff, activeTier)
+        )
+        .map((g) => resolveGameForSpecTier(g, activeTier))
+        .filter(Boolean)
 
       if (preloadQueueRef.current.length >= PRELOAD_BUFFER_TARGET) return
-      if (inFlightPreloadRef.current) return
+
+      // Only wait if an identical (difficulty + specTier) fetch is already in flight;
+      // if the user toggled MIN <-> REC or changed difficulty, start filling the new buffer immediately.
+      if (
+        inFlightPreloadRef.current &&
+        inFlightPreloadRef.current.difficulty === activeDiff &&
+        inFlightPreloadRef.current.specTier === activeTier
+      ) {
+        return
+      }
 
       const combinedExcluded = new Set([
         ...lockedNow,
@@ -211,6 +237,7 @@ export default function App() {
       let fetchedOk = false
       const fetchPromise = fetchValidRandomGame({
         difficulty: activeDiff,
+        specTier: activeTier,
         excludedIds: combinedExcluded,
         gpuCatalog: currentCatalog,
       })
@@ -219,8 +246,9 @@ export default function App() {
           fetchedOk = true
           preloadGameMediaAssets(game)
 
-          const freshLocked = getLockedGameIds()
           const desiredDiff = targetDiffRef.current
+          const desiredTier = targetSpecTierRef.current
+          const freshLocked = getLockedGameIds(desiredTier)
           const alreadyQueued = preloadQueueRef.current.some(
             (g) => g.id === game.id
           )
@@ -228,26 +256,41 @@ export default function App() {
             !freshLocked.has(game.id) &&
             !usedIdsRef.current.has(game.id) &&
             !alreadyQueued &&
-            isGameInDifficultyRange(game, desiredDiff)
+            preloadQueueRef.current.length < PRELOAD_BUFFER_TARGET &&
+            isGameMatchingConfig(game, desiredDiff, desiredTier)
           ) {
-            preloadQueueRef.current.push(game)
-            if (preloadQueueRef.current.length === 1) {
-              warmAiFactsInCache(game)
+            const resolved = resolveGameForSpecTier(game, desiredTier)
+            if (resolved) {
+              preloadQueueRef.current.push(resolved)
+              if (preloadQueueRef.current.length === 1) {
+                warmAiFactsInCache(resolved)
+              }
             }
           }
           return game
         })
         .catch(() => null)
         .finally(() => {
-          inFlightPreloadRef.current = null
+          if (inFlightPreloadRef.current?.promise === fetchPromise) {
+            inFlightPreloadRef.current = null
+          }
           const desiredDiff = targetDiffRef.current
-          if (fetchedOk && preloadQueueRef.current.length < PRELOAD_BUFFER_TARGET) {
-            pump(desiredDiff, currentCatalog)
+          const desiredTier = targetSpecTierRef.current
+          const configChanged =
+            desiredDiff !== activeDiff || desiredTier !== activeTier
+
+          if (preloadQueueRef.current.length < PRELOAD_BUFFER_TARGET) {
+            if (fetchedOk || configChanged) {
+              pump(desiredDiff, desiredTier, currentCatalog, 0)
+            } else if (retryCount < 2) {
+              pump(desiredDiff, desiredTier, currentCatalog, retryCount + 1)
+            }
           }
         })
 
       inFlightPreloadRef.current = {
         difficulty: activeDiff,
+        specTier: activeTier,
         promise: fetchPromise,
       }
     },
@@ -257,48 +300,51 @@ export default function App() {
   // Start preloading games immediately while on the setup screen
   useEffect(() => {
     if (!isBooting && gpuCatalog.length > 0 && screen === 'setup') {
-      pumpPreloadQueue(difficulty, gpuCatalog)
+      pumpPreloadQueue(difficulty, specTier, gpuCatalog)
     }
-  }, [isBooting, gpuCatalog, screen, difficulty, pumpPreloadQueue])
+  }, [isBooting, gpuCatalog, screen, difficulty, specTier, pumpPreloadQueue])
 
-  const popNextPreloadedGame = useCallback((activeDiff) => {
-    const lockedNow = getLockedGameIds()
+  const popNextPreloadedGame = useCallback((activeDiff, activeTier) => {
+    const lockedNow = getLockedGameIds(activeTier)
     preloadQueueRef.current = preloadQueueRef.current.filter(
       (g) =>
         g &&
         !lockedNow.has(g.id) &&
         !usedIdsRef.current.has(g.id) &&
-        isGameInDifficultyRange(g, activeDiff)
+        isGameMatchingConfig(g, activeDiff, activeTier)
     )
-    return preloadQueueRef.current.shift() || null
+    const nextRaw = preloadQueueRef.current.shift() || null
+    return nextRaw ? resolveGameForSpecTier(nextRaw, activeTier) : null
   }, [])
 
   const awaitOrFetchNextGame = useCallback(
-    async (activeDiff, currentCatalog) => {
-      const ready = popNextPreloadedGame(activeDiff)
+    async (activeDiff, activeTier, currentCatalog) => {
+      const ready = popNextPreloadedGame(activeDiff, activeTier)
       if (ready) return ready
 
       if (inFlightPreloadRef.current) {
         const candidate = await inFlightPreloadRef.current.promise
-        const fromQueue = popNextPreloadedGame(activeDiff)
+        const fromQueue = popNextPreloadedGame(activeDiff, activeTier)
         if (fromQueue) return fromQueue
         if (
           candidate &&
-          !getLockedGameIds().has(candidate.id) &&
+          !getLockedGameIds(activeTier).has(candidate.id) &&
           !usedIdsRef.current.has(candidate.id) &&
-          isGameInDifficultyRange(candidate, activeDiff)
+          isGameMatchingConfig(candidate, activeDiff, activeTier)
         ) {
-          return candidate
+          const resolved = resolveGameForSpecTier(candidate, activeTier)
+          if (resolved) return resolved
         }
       }
 
       const combinedExcluded = new Set([
-        ...getLockedGameIds(),
+        ...getLockedGameIds(activeTier),
         ...usedIdsRef.current,
         ...preloadQueueRef.current.map((g) => g.id),
       ])
       return fetchValidRandomGame({
         difficulty: activeDiff,
+        specTier: activeTier,
         excludedIds: combinedExcluded,
         gpuCatalog: currentCatalog,
       })
@@ -307,12 +353,13 @@ export default function App() {
   )
 
   const mountGameForRound = useCallback(
-    (game, activeDiff, currentCatalog) => {
-      usedIdsRef.current.add(game.id)
+    (game, activeDiff, activeTier, currentCatalog) => {
+      const resolvedGame = resolveGameForSpecTier(game, activeTier) || game
+      usedIdsRef.current.add(resolvedGame.id)
       preloadQueueRef.current = preloadQueueRef.current.filter(
-        (g) => g.id !== game.id
+        (g) => g.id !== resolvedGame.id
       )
-      setCurrentGame(game)
+      setCurrentGame(resolvedGame)
       setPhase(1)
       setRoundElapsedSec(0)
       setDisabledGpuIds(new Set())
@@ -329,11 +376,11 @@ export default function App() {
       setStorageGb(40)
 
       setScreen('playing')
-      ensureAiFactsForGame(game)
+      ensureAiFactsForGame(resolvedGame)
       if (preloadQueueRef.current[0]) {
         warmAiFactsInCache(preloadQueueRef.current[0])
       }
-      pumpPreloadQueue(activeDiff, currentCatalog)
+      pumpPreloadQueue(activeDiff, activeTier, currentCatalog)
     },
     [ensureAiFactsForGame, warmAiFactsInCache, pumpPreloadQueue]
   )
@@ -341,8 +388,7 @@ export default function App() {
   const handleStartQueue = async () => {
     if (gpuCatalog.length === 0) return
 
-    const freshLocked = getLockedGameIds()
-    setLockedIds(freshLocked)
+    setLockVersion((v) => v + 1)
     usedIdsRef.current = new Set()
 
     setRoundIndex(1)
@@ -354,16 +400,20 @@ export default function App() {
     setLastSubmittedGuess(null)
     setErrorMessage('')
 
-    const immediateFirst = popNextPreloadedGame(difficulty)
+    const immediateFirst = popNextPreloadedGame(difficulty, specTier)
     if (immediateFirst) {
-      mountGameForRound(immediateFirst, difficulty, gpuCatalog)
+      mountGameForRound(immediateFirst, difficulty, specTier, gpuCatalog)
       return
     }
 
     setScreen('loading_game')
     try {
-      const firstGame = await awaitOrFetchNextGame(difficulty, gpuCatalog)
-      mountGameForRound(firstGame, difficulty, gpuCatalog)
+      const firstGame = await awaitOrFetchNextGame(
+        difficulty,
+        specTier,
+        gpuCatalog
+      )
+      mountGameForRound(firstGame, difficulty, specTier, gpuCatalog)
     } catch (err) {
       setErrorMessage(err?.message || 'Unable to load PC game queue.')
       setScreen('error')
@@ -480,6 +530,7 @@ export default function App() {
     if (allThreeCorrect || phase >= 6) {
       snarkReqIdRef.current += 1
       setIsSnarkLoading(false)
+      setSnarkText('')
       const breakdown = calculateFinalRoundScore({
         guessGpu: selectedGpu,
         guessMemGb: effectiveRam,
@@ -493,12 +544,15 @@ export default function App() {
 
       const masteredP1P2 = allThreeCorrect && (phase === 1 || phase === 2)
       if (masteredP1P2) {
-        const updatedLocked = saveLockedGame({
-          id: currentGame.id,
-          name: currentGame.name,
-          poster: currentGame.poster,
-        })
-        setLockedIds(updatedLocked)
+        saveLockedGame(
+          {
+            id: currentGame.id,
+            name: currentGame.name,
+            poster: currentGame.poster,
+          },
+          specTier
+        )
+        setLockVersion((v) => v + 1)
       }
 
       const nextTotal = totalScore + breakdown.roundScore
@@ -630,12 +684,17 @@ export default function App() {
 
     snarkReqIdRef.current += 1
     const requestId = snarkReqIdRef.current
+    setSnarkText('')
     setIsSnarkLoading(true)
     fetchWrongGuessSnark({
       gameName: currentGame.name,
+      specTier,
       guessedGpu: submittedGpu.shortModel,
       guessedRam: effectiveRam,
       guessedStorage: effectiveDisk,
+      gpuCorrect: nextFieldStatus.gpu === 'correct',
+      ramCorrect: nextFieldStatus.memory === 'correct',
+      storageCorrect: nextFieldStatus.storage === 'correct',
       phase: failedPhase,
     }).then((snark) => {
       if (snarkReqIdRef.current !== requestId) return
@@ -764,6 +823,7 @@ export default function App() {
       const outcome = recordCompletedSessionScore(
         gameLength,
         difficulty,
+        specTier,
         totalScore
       )
       setAverageOutcome(outcome)
@@ -774,16 +834,20 @@ export default function App() {
     const nextRoundNum = roundIndex + 1
     setRoundIndex(nextRoundNum)
 
-    const immediateNext = popNextPreloadedGame(difficulty)
+    const immediateNext = popNextPreloadedGame(difficulty, specTier)
     if (immediateNext) {
-      mountGameForRound(immediateNext, difficulty, gpuCatalog)
+      mountGameForRound(immediateNext, difficulty, specTier, gpuCatalog)
       return
     }
 
     setScreen('loading_game')
     try {
-      const nextGame = await awaitOrFetchNextGame(difficulty, gpuCatalog)
-      mountGameForRound(nextGame, difficulty, gpuCatalog)
+      const nextGame = await awaitOrFetchNextGame(
+        difficulty,
+        specTier,
+        gpuCatalog
+      )
+      mountGameForRound(nextGame, difficulty, specTier, gpuCatalog)
     } catch (err) {
       setErrorMessage(err?.message || 'Failed to fetch next game.')
       setScreen('error')
@@ -803,7 +867,7 @@ export default function App() {
       setScreen('summary')
       return
     }
-    setLockedIds(getLockedGameIds())
+    setLockVersion((v) => v + 1)
     setScreen('setup')
   }
 
@@ -856,8 +920,10 @@ export default function App() {
           <PreGameSetup
             gameLength={gameLength}
             difficulty={difficulty}
+            specTier={specTier}
             onChangeLength={setGameLength}
             onChangeDifficulty={setDifficulty}
+            onChangeSpecTier={setSpecTier}
             onStartQueue={handleStartQueue}
             lockedCount={lockedIds.size}
             gpuCount={gpuCatalog.length}
@@ -895,6 +961,7 @@ export default function App() {
               roundElapsedSec={roundElapsedSec}
               roundIndex={roundIndex}
               gameLength={gameLength}
+              specTier={specTier}
               totalScore={totalScore}
               streakCount={streakPhases.length}
               aiFacts={aiFacts}
@@ -933,6 +1000,7 @@ export default function App() {
             totalScore={totalScore}
             roundIndex={roundIndex}
             gameLength={gameLength}
+            specTier={specTier}
             onNextRound={handleNextRound}
           />
         )}
@@ -941,11 +1009,12 @@ export default function App() {
           <SessionSummary
             gameLength={gameLength}
             difficulty={difficulty}
+            specTier={specTier}
             totalScore={totalScore}
             history={history}
             averageOutcome={averageOutcome}
             onReturnToSetup={() => {
-              setLockedIds(getLockedGameIds())
+              setLockVersion((v) => v + 1)
               setScreen('setup')
             }}
           />

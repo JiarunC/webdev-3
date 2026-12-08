@@ -32,6 +32,12 @@ export default function DebugSidebar({ isOpen, onToggle, currentGame, isPlaying 
           ) : (
             <div className="debug-rows">
               <div className="debug-row">
+                <span className="debug-k">TIER</span>
+                <span className="debug-v">
+                  {currentGame.specTier || 'MIN'}
+                </span>
+              </div>
+              <div className="debug-row">
                 <span className="debug-k">NVIDIA</span>
                 <span className="debug-v">
                   {byBrand.NVIDIA?.shortModel || '-'}

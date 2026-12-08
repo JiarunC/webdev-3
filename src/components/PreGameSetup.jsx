@@ -4,8 +4,8 @@ import { getSavedAverageForSetting } from '../services/storageService.js'
 import LockedGamesModal from './LockedGamesModal.jsx'
 
 const LENGTH_OPTIONS = [
+  { value: '5', label: '5', isIcon: false },
   { value: '10', label: '10', isIcon: false },
-  { value: '20', label: '20', isIcon: false },
   { value: 'Infinite', label: 'all_inclusive', isIcon: true },
 ]
 
@@ -15,18 +15,25 @@ const DIFFICULTY_OPTIONS = [
   { value: 'Hard', label: 'HARD' },
 ]
 
+const SPEC_TIER_OPTIONS = [
+  { value: 'MIN', label: 'MINIMUM' },
+  { value: 'REC', label: 'RECOMMENDED' },
+]
+
 export default function PreGameSetup({
   gameLength,
   difficulty,
+  specTier,
   onChangeLength,
   onChangeDifficulty,
+  onChangeSpecTier,
   onStartQueue,
   lockedCount,
   gpuCount,
   isBooting,
 }) {
   const [showLockedModal, setShowLockedModal] = useState(false)
-  const storedAvg = getSavedAverageForSetting(gameLength, difficulty)
+  const storedAvg = getSavedAverageForSetting(gameLength, difficulty, specTier)
 
   const lockedTagRef = useDomClick(() => {
     setShowLockedModal(true)
@@ -136,6 +143,31 @@ export default function PreGameSetup({
               ))}
             </div>
           </div>
+
+          <div className="setup-module">
+            <h2 className="module-heading">SPEC REQUIREMENTS</h2>
+            <div className="switch-bank switch-bank--two">
+              {SPEC_TIER_OPTIONS.map((opt) => (
+                <label
+                  key={opt.value}
+                  className={
+                    specTier === opt.value
+                      ? 'rack-switch rack-switch--active'
+                      : 'rack-switch'
+                  }
+                >
+                  <input
+                    type="radio"
+                    name="specTier"
+                    value={opt.value}
+                    checked={specTier === opt.value}
+                    onChange={(e) => onChangeSpecTier(e.target.value)}
+                  />
+                  <span className="switch-main">{opt.label}</span>
+                </label>
+              ))}
+            </div>
+          </div>
         </div>
 
         <button
@@ -152,7 +184,10 @@ export default function PreGameSetup({
       </form>
 
       {showLockedModal && (
-        <LockedGamesModal onClose={() => setShowLockedModal(false)} />
+        <LockedGamesModal
+          initialTier={specTier}
+          onClose={() => setShowLockedModal(false)}
+        />
       )}
     </>
   )

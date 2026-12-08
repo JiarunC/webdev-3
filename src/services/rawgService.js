@@ -2,6 +2,7 @@ import {
   buildBrandGpuCounterparts,
   matchGpusFromRequirementText,
 } from '../data/gpuService.js'
+import { normalizeSpecTier } from './storageService.js'
 
 const RAWG_API_KEY = '4aad690728014c599a2ea8e0cfa8606b'
 const RAWG_BASE = 'https://api.rawg.io/api'
@@ -60,9 +61,61 @@ function parseSizeInGb(line) {
   return null
 }
 
-export function parsePcRequirements(rawMinimumText, gpuCatalog) {
-  if (!rawMinimumText) return null
-  const lines = stripHtmlToLines(rawMinimumText)
+// Some RAWG entries concatenate "Minimum: ... Recommended: ..." inside `requirements.minimum`.
+// Split them cleanly so MIN never bleeds into REC lines and missing `recommended` fields recover.
+export function splitRequirementTexts(rawMinText, rawRecText) {
+  const minLines = stripHtmlToLines(rawMinText)
+  let cleanMinLines = minLines
+  let embeddedRecLines = []
+
+  const recHeaderIdx = minLines.findIndex(
+    (line, idx) => idx > 0 && /^recommended\s*:?/i.test(line)
+  )
+  if (recHeaderIdx !== -1) {
+    cleanMinLines = minLines.slice(0, recHeaderIdx)
+    embeddedRecLines = minLines.slice(recHeaderIdx)
+  }
+
+  const explicitRecLines = stripHtmlToLines(rawRecText)
+  const finalRecLines =
+    explicitRecLines.length > 0 ? explicitRecLines : embeddedRecLines
+
+  return {
+    minText: cleanMinLines.join('\n'),
+    recText: finalRecLines.join('\n'),
+  }
+}
+
+export function extractStorageGbFromText(rawText) {
+  if (!rawText) return null
+  const lines = stripHtmlToLines(rawText)
+  if (lines.length === 0) return null
+  const joined = lines.join('\n')
+
+  let storageLine = lines.find((l) =>
+    /\b(storage|hard drive|hard disk|disk space|available space|hd space)\s*:/i.test(l)
+  )
+  if (!storageLine) {
+    const inlineStorage = joined.match(
+      /(?:storage|hard drive|hard disk space|disk space)\s*:\s*([^\n;]+)/i
+    )
+    storageLine = inlineStorage ? inlineStorage[1] : null
+  }
+  if (!storageLine) {
+    const spaceFallback = joined.match(
+      /(\d+(?:\.\d+)?\s*(?:GB|MB))\s+available\s+space/i
+    )
+    storageLine = spaceFallback ? spaceFallback[1] : null
+  }
+
+  const storageGb = parseSizeInGb(storageLine)
+  if (!storageGb || storageGb < 1 || storageGb > 250) return null
+  return storageGb
+}
+
+export function parsePcRequirements(rawText, gpuCatalog, options = {}) {
+  if (!rawText) return null
+  const lines = stripHtmlToLines(rawText)
   if (lines.length === 0) return null
 
   const joined = lines.join('\n')
@@ -78,20 +131,9 @@ export function parsePcRequirements(rawMinimumText, gpuCatalog) {
     memoryLine = ramFallback ? ramFallback[1] : null
   }
 
-  // Extract Storage / Hard Drive line
-  let storageLine = lines.find((l) =>
-    /\b(storage|hard drive|hard disk|disk space|available space|hd space)\s*:/i.test(l)
-  )
-  if (!storageLine) {
-    const inlineStorage = joined.match(
-      /(?:storage|hard drive|hard disk space|disk space)\s*:\s*([^\n;]+)/i
-    )
-    storageLine = inlineStorage ? inlineStorage[1] : null
-  }
-  if (!storageLine) {
-    const spaceFallback = joined.match(/(\d+(?:\.\d+)?\s*(?:GB|MB))\s+available\s+space/i)
-    storageLine = spaceFallback ? spaceFallback[1] : null
-  }
+  // Extract Storage / Hard Drive line (falls back to Minimum's storage for Recommended specs when omitted)
+  const explicitStorageGb = extractStorageGbFromText(joined)
+  const storageGb = explicitStorageGb || options.fallbackStorageGb || null
 
   // Extract Graphics / GPU line
   let graphicsLine = lines.find((l) => /\b(graphics|video card|video|gpu)\s*:/i.test(l))
@@ -101,7 +143,6 @@ export function parsePcRequirements(rawMinimumText, gpuCatalog) {
   }
 
   const memoryGb = parseSizeInGb(memoryLine)
-  const storageGb = parseSizeInGb(storageLine)
   const matchedGpus = matchGpusFromRequirementText(graphicsLine, gpuCatalog)
 
   if (
@@ -126,7 +167,27 @@ export function parsePcRequirements(rawMinimumText, gpuCatalog) {
     primaryGpu: matchedGpus[0],
     memoryGb,
     storageGb,
-    rawGraphics: graphicsLine.replace(/^(?:graphics|video card|video|gpu)\s*:\s*/i, '').trim(),
+    rawGraphics: graphicsLine
+      .replace(/^(?:graphics|video card|video|gpu)\s*:\s*/i, '')
+      .trim(),
+  }
+}
+
+export function hasSpecsForTier(game, specTier = 'MIN') {
+  if (!game) return false
+  const tier = normalizeSpecTier(specTier)
+  return tier === 'REC' ? Boolean(game.recSpecs) : Boolean(game.minSpecs)
+}
+
+export function resolveGameForSpecTier(game, specTier = 'MIN') {
+  if (!game) return null
+  const tier = normalizeSpecTier(specTier)
+  const activeSpecs = tier === 'REC' ? game.recSpecs : game.minSpecs
+  if (!activeSpecs) return null
+  return {
+    ...game,
+    specTier: tier,
+    specs: activeSpecs,
   }
 }
 
@@ -189,19 +250,19 @@ async function fetchJson(url, timeoutMs = FETCH_TIMEOUT_MS) {
   }
 }
 
-function takeCachedSpareGame(minPage, maxPage, excludedIds) {
+function takeCachedSpareGame(minPage, maxPage, excludedIds, specTier) {
   for (let i = 0; i < spareValidatedGames.length; i += 1) {
     const candidate = spareValidatedGames[i]
     if (excludedIds.has(candidate.id)) {
-      spareValidatedGames.splice(i, 1)
-      spareIds.delete(candidate.id)
-      i -= 1
+      continue
+    }
+    if (!hasSpecsForTier(candidate, specTier)) {
       continue
     }
     if (candidate.sourcePage >= minPage && candidate.sourcePage <= maxPage) {
       spareValidatedGames.splice(i, 1)
       spareIds.delete(candidate.id)
-      return candidate
+      return resolveGameForSpecTier(candidate, specTier)
     }
   }
   return null
@@ -209,13 +270,18 @@ function takeCachedSpareGame(minPage, maxPage, excludedIds) {
 
 function stashSpareGame(game) {
   if (!game?.id || spareIds.has(game.id)) return
-  if (spareValidatedGames.length >= 25) return
+  if (spareValidatedGames.length >= 30) return
   spareIds.add(game.id)
   spareValidatedGames.push(game)
   preloadGameMediaAssets(game)
 }
 
-async function validateAndHydrateCandidate(listItem, gpuCatalog, sourcePage) {
+async function validateAndHydrateCandidate(
+  listItem,
+  gpuCatalog,
+  sourcePage,
+  specTier = 'MIN'
+) {
   if (!listItem?.id || !listItem.name || !listItem.background_image) return null
   if (listItem.tba || !listItem.released || listItem.released >= '2026-06-01') return null
   if (looksLikeDlcOrNonGame(listItem.name)) return null
@@ -240,16 +306,28 @@ async function validateAndHydrateCandidate(listItem, gpuCatalog, sourcePage) {
   if ((detail.movies_count || 0) < 1) return null
   if ((detail.screenshots_count || 0) < 2) return null
 
-  // Must have PC platform entry with parseable Minimum requirements
+  // Must have PC platform entry with parseable requirements for the requested tier
   const pcPlatform = Array.isArray(detail.platforms)
     ? detail.platforms.find((p) => p?.platform?.id === 4 || p?.platform?.slug === 'pc')
     : null
   if (!pcPlatform) return null
 
-  const minReqText =
+  const rawMinText =
     pcPlatform.requirements?.minimum || pcPlatform.requirements_en?.minimum || ''
-  const parsedSpecs = parsePcRequirements(minReqText, gpuCatalog)
-  if (!parsedSpecs) return null
+  const rawRecText =
+    pcPlatform.requirements?.recommended || pcPlatform.requirements_en?.recommended || ''
+
+  const { minText, recText } = splitRequirementTexts(rawMinText, rawRecText)
+  const minFallbackStorageGb = extractStorageGbFromText(minText)
+
+  const minSpecs = parsePcRequirements(minText, gpuCatalog)
+  const recSpecs = parsePcRequirements(recText, gpuCatalog, {
+    fallbackStorageGb: minSpecs?.storageGb || minFallbackStorageGb,
+  })
+
+  const tier = normalizeSpecTier(specTier)
+  const activeSpecs = tier === 'REC' ? recSpecs : minSpecs
+  if (!activeSpecs) return null
 
   // Reuse inline short_screenshots from the list payload when >= 2 screenshots exist,
   // saving an extra RAWG network round-trip per game.
@@ -313,13 +391,22 @@ async function validateAndHydrateCandidate(listItem, gpuCatalog, sourcePage) {
     screenshots,
     movies,
     added: detail.added || listItem.added || 0,
-    specs: parsedSpecs,
+    minSpecs,
+    recSpecs,
+    specTier: tier,
+    specs: activeSpecs,
   }
 }
 
 // Resolve immediately on the FIRST valid candidate in the batch instead of waiting
 // for the slowest request; stash any additional valid finishers for future rounds.
-function raceBatchForFirstValidGame(batch, gpuCatalog, sourcePage, excludedIds) {
+function raceBatchForFirstValidGame(
+  batch,
+  gpuCatalog,
+  sourcePage,
+  excludedIds,
+  specTier
+) {
   return new Promise((resolve) => {
     let settled = false
     let remaining = batch.length
@@ -330,7 +417,7 @@ function raceBatchForFirstValidGame(batch, gpuCatalog, sourcePage, excludedIds) 
     }
 
     for (const candidate of batch) {
-      validateAndHydrateCandidate(candidate, gpuCatalog, sourcePage)
+      validateAndHydrateCandidate(candidate, gpuCatalog, sourcePage, specTier)
         .catch(() => null)
         .then((hydrated) => {
           remaining -= 1
@@ -363,19 +450,22 @@ export async function fetchGameSummaryById(gameId) {
 
 export async function fetchValidRandomGame({
   difficulty = 'Normal',
+  specTier = 'MIN',
   excludedIds = new Set(),
   gpuCatalog = [],
 }) {
+  const tier = normalizeSpecTier(specTier)
   const { minPage, maxPage } = getPageRangeForDifficulty(difficulty)
 
-  const cachedWinner = takeCachedSpareGame(minPage, maxPage, excludedIds)
+  const cachedWinner = takeCachedSpareGame(minPage, maxPage, excludedIds, tier)
   if (cachedWinner) {
     return cachedWinner
   }
 
   const triedPages = new Set()
+  const maxAttempts = tier === 'REC' ? 18 : 12
 
-  for (let pageAttempt = 0; pageAttempt < 12; pageAttempt += 1) {
+  for (let pageAttempt = 0; pageAttempt < maxAttempts; pageAttempt += 1) {
     let page = minPage + Math.floor(Math.random() * (maxPage - minPage + 1))
     let guard = 0
     while (triedPages.has(page) && guard < 20) {
@@ -426,7 +516,8 @@ export async function fetchValidRandomGame({
         batch,
         gpuCatalog,
         page,
-        excludedIds
+        excludedIds,
+        tier
       )
       if (winner) {
         return winner

@@ -7,6 +7,7 @@ export default function RoundScorePanel({
   totalScore,
   roundIndex,
   gameLength,
+  specTier = 'MIN',
   onNextRound,
 }) {
   const [infoPinned, setInfoPinned] = useState(false)
@@ -80,13 +81,16 @@ export default function RoundScorePanel({
     <form className="round-score-panel" onSubmit={handleSubmit}>
       <header className="result-header-bar">
         <h1 className="result-game-title">{game.name}</h1>
-        <span className={badgeClass}>{badgeLabel}</span>
+        <div className="result-badges-group">
+          <span className="result-tier-tag">{specTier}</span>
+          <span className={badgeClass}>{badgeLabel}</span>
+        </div>
       </header>
 
       {result.masteredP1P2 && (
         <div className="mastery-notice">
           <span className="ms-icon" aria-hidden="true">lock</span>
-          <span>RETIRED FROM QUEUE</span>
+          <span>RETIRED FROM {specTier} QUEUE</span>
         </div>
       )}
 
@@ -109,7 +113,7 @@ export default function RoundScorePanel({
         <div className="comp-row comp-row--head">
           <span>SPEC</span>
           <span>GUESS</span>
-          <span>ACTUAL</span>
+          <span>ACTUAL ({specTier})</span>
           <span>POINTS</span>
         </div>
 
