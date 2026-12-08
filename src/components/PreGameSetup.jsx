@@ -185,6 +185,7 @@ export default function PreGameSetup({
 
       {showLockedModal && (
         <LockedGamesModal
+          key={lockedCount}
           initialTier={specTier}
           onClose={() => setShowLockedModal(false)}
         />

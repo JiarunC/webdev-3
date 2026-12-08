@@ -20,6 +20,7 @@ import {
 import {
   getDominantGpuBrand,
   getLockedGameIds,
+  prefillAllStorageForTesting,
   recordCompletedSessionScore,
   recordGpuBrandPick,
   saveLockedGame,
@@ -149,6 +150,16 @@ export default function App() {
       }
       return next
     })
+  }, [])
+
+  const handlePrefillStorage = useCallback(() => {
+    prefillAllStorageForTesting()
+    setDominantBrand(getDominantGpuBrand())
+    setLockVersion((v) => v + 1)
+    const lockedNow = getLockedGameIds(targetSpecTierRef.current)
+    preloadQueueRef.current = preloadQueueRef.current.filter(
+      (g) => g && !lockedNow.has(g.id)
+    )
   }, [])
 
   const hasAiFacts = Boolean(aiFacts)
@@ -895,6 +906,7 @@ export default function App() {
         <DevConsoleOverlay
           onClose={() => setConsoleOpen(false)}
           onToggleCheats={handleToggleCheats}
+          onPrefillStorage={handlePrefillStorage}
         />
       )}
 

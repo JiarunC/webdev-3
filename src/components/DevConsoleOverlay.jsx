@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { useDomClick } from '../hooks/useDomClick.js'
 
-export default function DevConsoleOverlay({ onClose, onToggleCheats }) {
+const PROG_LINKS = {
+  'prog 1': 'https://jiarunc.github.io/webdev-1/',
+  'prog 2': 'https://jiarunc.github.io/webdev-2/',
+}
+
+export default function DevConsoleOverlay({
+  onClose,
+  onToggleCheats,
+  onPrefillStorage,
+}) {
   const [command, setCommand] = useState('')
   const inputRef = useRef(null)
 
@@ -19,10 +28,19 @@ export default function DevConsoleOverlay({ onClose, onToggleCheats }) {
 
   const handleSubmit = (event) => {
     event.preventDefault()
-    const normalized = command.trim().toLowerCase()
+    const normalized = command.trim().toLowerCase().replace(/\s+/g, ' ')
     setCommand('')
+
     if (normalized === 'cheats') {
       onToggleCheats()
+      onClose()
+    } else if (normalized === 'prefill') {
+      if (onPrefillStorage) {
+        onPrefillStorage()
+      }
+      onClose()
+    } else if (PROG_LINKS[normalized]) {
+      window.open(PROG_LINKS[normalized], '_blank', 'noopener,noreferrer')
       onClose()
     }
   }

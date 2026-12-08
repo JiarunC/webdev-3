@@ -263,3 +263,86 @@ export function recordCompletedSessionScore(
     settingKey: key,
   }
 }
+
+const PREFILL_MIN_GAMES = [
+  {
+    id: 3498,
+    name: 'Grand Theft Auto V',
+    poster: 'https://media.rawg.io/media/games/20a/20aa03a10cda45239fe22d035c0ebe64.jpg',
+  },
+  {
+    id: 4200,
+    name: 'Portal 2',
+    poster: 'https://media.rawg.io/media/games/2ba/2bac0e87cf45e5b508f227d281c9252a.jpg',
+  },
+  {
+    id: 5286,
+    name: 'Tomb Raider',
+    poster: 'https://media.rawg.io/media/games/021/021c4e21a1824d2526f925eff6324653.jpg',
+  },
+]
+
+const PREFILL_REC_GAMES = [
+  {
+    id: 3328,
+    name: 'The Witcher 3: Wild Hunt',
+    poster: 'https://media.rawg.io/media/games/618/618c2031a07bbff6b4f611f10b6bcdbc.jpg',
+  },
+  {
+    id: 4291,
+    name: 'Counter-Strike: Global Offensive',
+    poster: 'https://media.rawg.io/media/games/736/73619bd336c894d6941d926bfd563946.jpg',
+  },
+]
+
+const PREFILL_MODE_SCORES = [
+  { length: 5, difficulty: 'Casual', tier: 'MIN', score: 110 },
+  { length: 5, difficulty: 'Casual', tier: 'REC', score: 95 },
+  { length: 5, difficulty: 'Normal', tier: 'MIN', score: 85 },
+  { length: 5, difficulty: 'Normal', tier: 'REC', score: 75 },
+  { length: 5, difficulty: 'Hard', tier: 'MIN', score: 65 },
+  { length: 5, difficulty: 'Hard', tier: 'REC', score: 55 },
+  { length: 10, difficulty: 'Casual', tier: 'MIN', score: 210 },
+  { length: 10, difficulty: 'Casual', tier: 'REC', score: 185 },
+  { length: 10, difficulty: 'Normal', tier: 'MIN', score: 170 },
+  { length: 10, difficulty: 'Normal', tier: 'REC', score: 155 },
+  { length: 10, difficulty: 'Hard', tier: 'MIN', score: 140 },
+  { length: 10, difficulty: 'Hard', tier: 'REC', score: 125 },
+]
+
+export function prefillAllStorageForTesting() {
+  const metaMap = getLockedGamesMetaMap()
+  for (const game of [...PREFILL_MIN_GAMES, ...PREFILL_REC_GAMES]) {
+    metaMap[String(game.id)] = {
+      id: game.id,
+      name: game.name,
+      poster: game.poster,
+    }
+  }
+
+  const minIds = PREFILL_MIN_GAMES.map((g) => g.id)
+  const recIds = PREFILL_REC_GAMES.map((g) => g.id)
+
+  const terribleAverages = {}
+  const runsMap = {}
+  for (const item of PREFILL_MODE_SCORES) {
+    const key = formatSettingStorageKey(item.length, item.difficulty, item.tier)
+    if (key) {
+      terribleAverages[key] = item.score
+      runsMap[key] = 1
+    }
+  }
+
+  const prefillBrandPicks = Array(BRAND_WINDOW_SIZE).fill('NVIDIA')
+
+  try {
+    localStorage.setItem(LOCKED_GAMES_MIN_KEY, JSON.stringify(minIds))
+    localStorage.setItem(LOCKED_GAMES_REC_KEY, JSON.stringify(recIds))
+    localStorage.setItem(LOCKED_GAMES_META_KEY, JSON.stringify(metaMap))
+    localStorage.setItem(AVERAGES_MAP_KEY, JSON.stringify(terribleAverages))
+    localStorage.setItem(AVERAGES_META_KEY, JSON.stringify(runsMap))
+    localStorage.setItem(BRAND_PICKS_KEY, JSON.stringify(prefillBrandPicks))
+  } catch {
+    // Ignore storage quota errors
+  }
+}
