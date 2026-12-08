@@ -11,7 +11,5 @@
 ## Potential Features
     Guess Timeline
     Easter Eggs
-    GPU Overview List
-
 ## Issues
     Styling

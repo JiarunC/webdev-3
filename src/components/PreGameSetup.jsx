@@ -12,7 +12,7 @@ const LENGTH_OPTIONS = [
 const DIFFICULTY_OPTIONS = [
   { value: 'Casual', label: 'CASUAL' },
   { value: 'Normal', label: 'NORMAL' },
-  { value: 'Indie', label: 'INDIE' },
+  { value: 'Hard', label: 'HARD' },
 ]
 
 export default function PreGameSetup({

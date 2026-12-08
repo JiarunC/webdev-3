@@ -6,6 +6,7 @@ import {
 const RAWG_API_KEY = '4aad690728014c599a2ea8e0cfa8606b'
 const RAWG_BASE = 'https://api.rawg.io/api'
 const MAX_RELEASE_DATE = '2026-05-31'
+const FETCH_TIMEOUT_MS = 8000
 
 const DLC_KEYWORDS = [
   'soundtrack',
@@ -24,6 +25,11 @@ const DLC_KEYWORDS = [
   'trial',
 ]
 
+// Session-level caches to avoid redundant RAWG round-trips and reuse extra hydrated winners
+const pageResultsCache = new Map()
+const spareValidatedGames = []
+const spareIds = new Set()
+
 function stripHtmlToLines(html) {
   return String(html || '')
     .replace(/<br\s*\/?>/gi, '\n')
@@ -39,7 +45,6 @@ function stripHtmlToLines(html) {
 
 function parseSizeInGb(line) {
   if (!line) return null
-  // Match patterns like "8 GB", "512 MB", "60GB", "1.5 GB"
   const gbMatch = line.match(/(\d+(?:\.\d+)?)\s*GB\b/i)
   if (gbMatch) {
     const val = Math.round(Number(gbMatch[1]))
@@ -69,7 +74,6 @@ export function parsePcRequirements(rawMinimumText, gpuCatalog) {
     memoryLine = inlineMem ? inlineMem[1] : null
   }
   if (!memoryLine) {
-    // Fallback: look for "X GB RAM"
     const ramFallback = joined.match(/(\d+(?:\.\d+)?\s*(?:GB|MB))\s+RAM\b/i)
     memoryLine = ramFallback ? ramFallback[1] : null
   }
@@ -126,18 +130,32 @@ export function parsePcRequirements(rawMinimumText, gpuCatalog) {
   }
 }
 
-function getPageRangeForDifficulty(difficulty) {
+export function getPageRangeForDifficulty(difficulty) {
   // Ordered by "-added" (RAWG popularity ordering) with stores=1 (Steam PC games) & page_size=40:
-  // Casual: top popular hits (pages 1..10)
-  // Normal: unrestricted across the catalog (pages 1..70)
-  // Indie: not-so-popular / lesser-known games (pages 24..75)
+  // Casual: pages 1..20
+  // Normal: pages 1..70
+  // Hard: pages 1..70
   if (difficulty === 'Casual') {
-    return { minPage: 1, maxPage: 10 }
-  }
-  if (difficulty === 'Indie') {
-    return { minPage: 24, maxPage: 75 }
+    return { minPage: 1, maxPage: 20 }
   }
   return { minPage: 1, maxPage: 70 }
+}
+
+export function preloadGameMediaAssets(game) {
+  if (!game || typeof Image === 'undefined') return
+  const urls = [
+    game.poster,
+    ...(Array.isArray(game.screenshots) ? game.screenshots : []),
+    ...(Array.isArray(game.movies)
+      ? game.movies.map((m) => m?.preview).filter(Boolean)
+      : []),
+  ].filter(Boolean)
+
+  for (const url of urls) {
+    const img = new Image()
+    img.decoding = 'async'
+    img.src = url
+  }
 }
 
 function shuffleArray(arr) {
@@ -159,21 +177,48 @@ function looksLikeDlcOrNonGame(name) {
   })
 }
 
-async function fetchJson(url) {
-  const res = await fetch(url)
-  if (!res.ok) throw new Error(`HTTP ${res.status}`)
-  return res.json()
+async function fetchJson(url, timeoutMs = FETCH_TIMEOUT_MS) {
+  const controller = new AbortController()
+  const timerId = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    const res = await fetch(url, { signal: controller.signal })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return await res.json()
+  } finally {
+    clearTimeout(timerId)
+  }
 }
 
-async function validateAndHydrateCandidate(listItem, gpuCatalog, difficulty) {
+function takeCachedSpareGame(minPage, maxPage, excludedIds) {
+  for (let i = 0; i < spareValidatedGames.length; i += 1) {
+    const candidate = spareValidatedGames[i]
+    if (excludedIds.has(candidate.id)) {
+      spareValidatedGames.splice(i, 1)
+      spareIds.delete(candidate.id)
+      i -= 1
+      continue
+    }
+    if (candidate.sourcePage >= minPage && candidate.sourcePage <= maxPage) {
+      spareValidatedGames.splice(i, 1)
+      spareIds.delete(candidate.id)
+      return candidate
+    }
+  }
+  return null
+}
+
+function stashSpareGame(game) {
+  if (!game?.id || spareIds.has(game.id)) return
+  if (spareValidatedGames.length >= 25) return
+  spareIds.add(game.id)
+  spareValidatedGames.push(game)
+  preloadGameMediaAssets(game)
+}
+
+async function validateAndHydrateCandidate(listItem, gpuCatalog, sourcePage) {
   if (!listItem?.id || !listItem.name || !listItem.background_image) return null
   if (listItem.tba || !listItem.released || listItem.released >= '2026-06-01') return null
   if (looksLikeDlcOrNonGame(listItem.name)) return null
-
-  // Extra popularity guard for Indie difficulty
-  if (difficulty === 'Indie' && typeof listItem.added === 'number' && listItem.added > 2600) {
-    return null
-  }
 
   const detail = await fetchJson(`${RAWG_BASE}/games/${listItem.id}?key=${RAWG_API_KEY}`)
 
@@ -206,18 +251,33 @@ async function validateAndHydrateCandidate(listItem, gpuCatalog, difficulty) {
   const parsedSpecs = parsePcRequirements(minReqText, gpuCatalog)
   if (!parsedSpecs) return null
 
-  // Fetch screenshots & movies in parallel to verify actual media URLs
-  const [screenshotsData, moviesData] = await Promise.all([
-    fetchJson(`${RAWG_BASE}/games/${listItem.id}/screenshots?key=${RAWG_API_KEY}&page_size=6`),
-    fetchJson(`${RAWG_BASE}/games/${listItem.id}/movies?key=${RAWG_API_KEY}`),
-  ])
-
-  const screenshots = Array.isArray(screenshotsData?.results)
-    ? screenshotsData.results
-        .filter((s) => s && !s.is_deleted && s.image)
+  // Reuse inline short_screenshots from the list payload when >= 2 screenshots exist,
+  // saving an extra RAWG network round-trip per game.
+  const inlineScreenshots = Array.isArray(listItem.short_screenshots)
+    ? listItem.short_screenshots
+        .filter((s) => s && s.id !== -1 && s.image && s.image !== detail.background_image)
         .map((s) => s.image)
         .slice(0, 5)
     : []
+
+  const [screenshotsData, moviesData] = await Promise.all([
+    inlineScreenshots.length >= 2
+      ? Promise.resolve(null)
+      : fetchJson(
+          `${RAWG_BASE}/games/${listItem.id}/screenshots?key=${RAWG_API_KEY}&page_size=6`
+        ),
+    fetchJson(`${RAWG_BASE}/games/${listItem.id}/movies?key=${RAWG_API_KEY}`),
+  ])
+
+  const screenshots =
+    inlineScreenshots.length >= 2
+      ? inlineScreenshots
+      : Array.isArray(screenshotsData?.results)
+        ? screenshotsData.results
+            .filter((s) => s && !s.is_deleted && s.image)
+            .map((s) => s.image)
+            .slice(0, 5)
+        : []
 
   if (screenshots.length < 2) return null
 
@@ -243,6 +303,7 @@ async function validateAndHydrateCandidate(listItem, gpuCatalog, difficulty) {
 
   return {
     id: detail.id,
+    sourcePage,
     name: detail.name,
     poster: detail.background_image,
     released: detail.released,
@@ -254,6 +315,41 @@ async function validateAndHydrateCandidate(listItem, gpuCatalog, difficulty) {
     added: detail.added || listItem.added || 0,
     specs: parsedSpecs,
   }
+}
+
+// Resolve immediately on the FIRST valid candidate in the batch instead of waiting
+// for the slowest request; stash any additional valid finishers for future rounds.
+function raceBatchForFirstValidGame(batch, gpuCatalog, sourcePage, excludedIds) {
+  return new Promise((resolve) => {
+    let settled = false
+    let remaining = batch.length
+
+    if (remaining === 0) {
+      resolve(null)
+      return
+    }
+
+    for (const candidate of batch) {
+      validateAndHydrateCandidate(candidate, gpuCatalog, sourcePage)
+        .catch(() => null)
+        .then((hydrated) => {
+          remaining -= 1
+          if (hydrated && !excludedIds.has(hydrated.id)) {
+            if (!settled) {
+              settled = true
+              preloadGameMediaAssets(hydrated)
+              resolve(hydrated)
+              return
+            }
+            stashSpareGame(hydrated)
+          }
+          if (!settled && remaining === 0) {
+            settled = true
+            resolve(null)
+          }
+        })
+    }
+  })
 }
 
 export async function fetchGameSummaryById(gameId) {
@@ -271,6 +367,12 @@ export async function fetchValidRandomGame({
   gpuCatalog = [],
 }) {
   const { minPage, maxPage } = getPageRangeForDifficulty(difficulty)
+
+  const cachedWinner = takeCachedSpareGame(minPage, maxPage, excludedIds)
+  if (cachedWinner) {
+    return cachedWinner
+  }
+
   const triedPages = new Set()
 
   for (let pageAttempt = 0; pageAttempt < 12; pageAttempt += 1) {
@@ -282,24 +384,31 @@ export async function fetchValidRandomGame({
     }
     triedPages.add(page)
 
-    const listUrl =
-      `${RAWG_BASE}/games?key=${RAWG_API_KEY}` +
-      `&platforms=4&stores=1&exclude_additions=true` +
-      `&dates=2007-01-01,${MAX_RELEASE_DATE}` +
-      `&ordering=-added&page_size=40&page=${page}`
+    let rawResults = pageResultsCache.get(page) || null
+    if (!rawResults) {
+      const listUrl =
+        `${RAWG_BASE}/games?key=${RAWG_API_KEY}` +
+        `&platforms=4&stores=1&exclude_additions=true` +
+        `&dates=2007-01-01,${MAX_RELEASE_DATE}` +
+        `&ordering=-added&page_size=40&page=${page}`
 
-    let listJson = null
-    try {
-      listJson = await fetchJson(listUrl)
-    } catch {
-      continue
+      try {
+        const listJson = await fetchJson(listUrl)
+        rawResults = Array.isArray(listJson?.results) ? listJson.results : []
+        if (rawResults.length > 0) {
+          pageResultsCache.set(page, rawResults)
+        }
+      } catch {
+        continue
+      }
     }
 
-    const candidates = shuffleArray(listJson?.results || []).filter(
+    const candidates = shuffleArray(rawResults).filter(
       (item) =>
         item &&
         item.id &&
         !excludedIds.has(item.id) &&
+        !spareIds.has(item.id) &&
         item.background_image &&
         item.released &&
         item.released < '2026-06-01' &&
@@ -309,16 +418,16 @@ export async function fetchValidRandomGame({
         item.short_screenshots.length >= 3
     )
 
-    // Probe candidates in parallel batches of 5 for fast discovery
-    const batchSize = 5
+    // Probe 6 candidates concurrently, returning immediately on the first valid hit
+    const batchSize = 6
     for (let i = 0; i < candidates.length; i += batchSize) {
       const batch = candidates.slice(i, i + batchSize)
-      const hydratedResults = await Promise.all(
-        batch.map((candidate) =>
-          validateAndHydrateCandidate(candidate, gpuCatalog, difficulty).catch(() => null)
-        )
+      const winner = await raceBatchForFirstValidGame(
+        batch,
+        gpuCatalog,
+        page,
+        excludedIds
       )
-      const winner = hydratedResults.find(Boolean)
       if (winner) {
         return winner
       }

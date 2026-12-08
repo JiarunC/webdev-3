@@ -7,7 +7,25 @@ const STREAK_BONUS_BY_PHASE = {
   6: 60,
 }
 
-// Compare the user's guessed GPU against the target counterpart of the SAME brand
+function pickClosestByPerformance(guessGpu, candidates) {
+  if (!Array.isArray(candidates) || candidates.length === 0) return null
+  if (!guessGpu) return candidates[0]
+
+  let best = candidates[0]
+  let bestDiff = Math.abs(guessGpu.relativePerformance - best.relativePerformance)
+  for (let i = 1; i < candidates.length; i += 1) {
+    const diff = Math.abs(
+      guessGpu.relativePerformance - candidates[i].relativePerformance
+    )
+    if (diff < bestDiff) {
+      best = candidates[i]
+      bestDiff = diff
+    }
+  }
+  return best
+}
+
+// Per-brand target GPU used for input locking and Casual/Normal range hints
 // (NVIDIA vs NVIDIA target, AMD vs AMD target, Intel vs Intel target).
 export function findTargetGpuForGuess(guessGpu, targetSpecs) {
   if (!targetSpecs) return null
@@ -17,18 +35,7 @@ export function findTargetGpuForGuess(guessGpu, targetSpecs) {
     : []
 
   if (sameBrandList.length > 0 && guessGpu) {
-    let best = sameBrandList[0]
-    let bestDiff = Math.abs(guessGpu.relativePerformance - best.relativePerformance)
-    for (let i = 1; i < sameBrandList.length; i += 1) {
-      const diff = Math.abs(
-        guessGpu.relativePerformance - sameBrandList[i].relativePerformance
-      )
-      if (diff < bestDiff) {
-        best = sameBrandList[i]
-        bestDiff = diff
-      }
-    }
-    return best
+    return pickClosestByPerformance(guessGpu, sameBrandList)
   }
 
   if (brand && targetSpecs.byBrand?.[brand]) {
@@ -36,6 +43,35 @@ export function findTargetGpuForGuess(guessGpu, targetSpecs) {
   }
 
   return targetSpecs.primaryGpu || targetSpecs.gpus?.[0] || null
+}
+
+// Original listed GPU used strictly for scoring:
+// - If original explicit GPUs contain the guessed brand, use that original GPU.
+// - Otherwise, if original explicit GPUs contain NVIDIA, compare against NVIDIA.
+// - Otherwise, compare against the game's original explicit GPU.
+export function findScoringGpuForGuess(guessGpu, targetSpecs) {
+  if (!targetSpecs) return null
+  const originals =
+    Array.isArray(targetSpecs.explicitGpus) && targetSpecs.explicitGpus.length > 0
+      ? targetSpecs.explicitGpus
+      : targetSpecs.primaryGpu
+        ? [targetSpecs.primaryGpu]
+        : targetSpecs.gpus || []
+
+  const brand = guessGpu?.manufacturer
+  if (brand) {
+    const sameBrandOriginals = originals.filter((g) => g.manufacturer === brand)
+    if (sameBrandOriginals.length > 0) {
+      return pickClosestByPerformance(guessGpu, sameBrandOriginals)
+    }
+  }
+
+  const nvidiaOriginals = originals.filter((g) => g.manufacturer === 'NVIDIA')
+  if (nvidiaOriginals.length > 0) {
+    return pickClosestByPerformance(guessGpu, nvidiaOriginals)
+  }
+
+  return pickClosestByPerformance(guessGpu, originals) || targetSpecs.primaryGpu || null
 }
 
 export function evaluateGuessAccuracy({
@@ -51,17 +87,11 @@ export function evaluateGuessAccuracy({
   const memDiff = Math.abs(guessMemGb - targetSpecs.memoryGb)
   const storageDiff = Math.abs(guessStorageGb - targetSpecs.storageGb)
 
-  // Tight GPU matching: exact brand counterpart OR within 9% (capped at 4.5 TPU pts)
-  const gpuTolerance = Math.min(
-    4.5,
-    Math.max(1.2, closestGpu.relativePerformance * 0.09)
-  )
-  const gpuMatch =
-    guessGpu.id === closestGpu.id || gpuPerfDiff <= gpuTolerance
+  // Exact GPU matching: only count as correct / lock combobox when exact target GPU matches
+  const gpuMatch = guessGpu.id === closestGpu.id
 
-  // Strict RAM matching: exact for <=12 GB, within 2 GB for >=16 GB
-  const memTolerance = targetSpecs.memoryGb > 12 ? 2 : 0
-  const memMatch = memDiff <= memTolerance
+  // Exact RAM matching: do not count as correct or lock slider unless exact GB matches
+  const memMatch = memDiff === 0
 
   // Exact storage matching: do not count as correct or lock slider unless exact GB matches
   const storageMatch = storageDiff === 0
@@ -88,18 +118,24 @@ export function calculateFinalRoundScore({
   isCorrect,
   priorStreakPhases,
 }) {
-  const { closestGpu, gpuPerfDiff, memDiff, storageDiff } = evaluateGuessAccuracy({
+  const { closestGpu, memDiff, storageDiff } = evaluateGuessAccuracy({
     guessGpu,
     guessMemGb,
     guessStorageGb,
     targetSpecs,
   })
 
+  const scoringGpu = findScoringGpuForGuess(guessGpu, targetSpecs) || closestGpu
+  const scoringGpuPerfDiff = Math.abs(
+    guessGpu.relativePerformance - scoringGpu.relativePerformance
+  )
+
   // 1. Hardware distance accuracy points (max 1000: 600 GPU + 200 RAM + 200 Disk)
+  // GPU points are scored against the game's original listed GPU(s), not synthesized brand counterparts.
   const normGpuErr =
-    guessGpu.id === closestGpu.id
+    guessGpu.id === scoringGpu.id
       ? 0
-      : gpuPerfDiff / Math.max(closestGpu.relativePerformance, 15)
+      : scoringGpuPerfDiff / Math.max(scoringGpu.relativePerformance, 15)
   const gpuPoints = Math.round(600 * Math.max(0, 1 - normGpuErr * 0.85))
 
   const normMemErr = memDiff / Math.max(targetSpecs.memoryGb, 4)
@@ -150,7 +186,8 @@ export function calculateFinalRoundScore({
     streakBonusPhase,
     updatedStreakPhases,
     closestGpu,
-    gpuPerfDiff,
+    scoringGpu,
+    gpuPerfDiff: Math.round(scoringGpuPerfDiff * 10) / 10,
     memDiff,
     storageDiff,
   }

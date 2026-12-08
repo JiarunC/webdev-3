@@ -968,7 +968,7 @@
   cursor: pointer;
 }
 
-.gpu-combobox-option:hover,
+.gpu-combobox-option:hover:not(:disabled),
 .gpu-combobox-option--active {
   background-color: #363447;
 }
@@ -977,15 +977,21 @@
   background-color: #3f3847;
 }
 
-/* Grayed-out previously guessed GPUs (still clickable/selectable) */
-.gpu-combobox-option--guessed {
-  background-color: #1f212b;
+/* Grayed-out & disabled out-of-range GPUs in Casual/Normal modes */
+.gpu-combobox-option--disabled,
+.gpu-combobox-option:disabled {
+  background-color: #1c1e26;
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
-.gpu-combobox-option--guessed .gpu-opt-vendor,
-.gpu-combobox-option--guessed .gpu-opt-name,
-.gpu-combobox-option--guessed .gpu-opt-meta {
-  color: #6c6875;
+.gpu-combobox-option--disabled .gpu-opt-vendor,
+.gpu-combobox-option--disabled .gpu-opt-name,
+.gpu-combobox-option--disabled .gpu-opt-meta,
+.gpu-combobox-option:disabled .gpu-opt-vendor,
+.gpu-combobox-option:disabled .gpu-opt-name,
+.gpu-combobox-option:disabled .gpu-opt-meta {
+  color: #635f6b;
 }
 
 .gpu-opt-vendor {
@@ -1480,6 +1486,69 @@
   font-weight: 700;
   letter-spacing: 0.06em;
   color: var(--accent-amber);
+}
+
+.comp-actual--with-info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.gpu-info-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.gpu-info-btn {
+  padding: 0;
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: transparent;
+  border: none;
+  color: var(--accent-amber);
+  cursor: pointer;
+}
+
+.gpu-info-btn .ms-icon {
+  font-size: 16px;
+  text-box-trim: none;
+}
+
+.gpu-info-btn:hover,
+.gpu-info-btn:focus-visible {
+  color: var(--text-main);
+  outline: none;
+}
+
+.gpu-info-popover {
+  display: none;
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 248px;
+  padding: 9px 11px;
+  background-color: var(--dropdown-solid);
+  border: 1px solid var(--accent-amber);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+  text-align: left;
+  color: var(--text-main);
+  text-box-trim: none;
+  z-index: 30;
+}
+
+.gpu-info-wrap:hover .gpu-info-popover,
+.gpu-info-wrap:focus-within .gpu-info-popover,
+.gpu-info-popover--open {
+  display: block;
 }
 
 .comp-pts,

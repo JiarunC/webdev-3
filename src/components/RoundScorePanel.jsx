@@ -1,3 +1,6 @@
+import { useEffect, useRef, useState } from 'react'
+import { useDomClick } from '../hooks/useDomClick.js'
+
 export default function RoundScorePanel({
   game,
   result,
@@ -6,8 +9,26 @@ export default function RoundScorePanel({
   gameLength,
   onNextRound,
 }) {
+  const [infoPinned, setInfoPinned] = useState(false)
+  const infoWrapRef = useRef(null)
+
   const isFinalGameOfFixedSession =
     gameLength !== 'Infinite' && roundIndex >= Number(gameLength)
+
+  useEffect(() => {
+    if (!infoPinned) return undefined
+    const handleOutsideMouseDown = (event) => {
+      if (infoWrapRef.current && !infoWrapRef.current.contains(event.target)) {
+        setInfoPinned(false)
+      }
+    }
+    document.addEventListener('mousedown', handleOutsideMouseDown)
+    return () => document.removeEventListener('mousedown', handleOutsideMouseDown)
+  }, [infoPinned])
+
+  const infoBtnRef = useDomClick(() => {
+    setInfoPinned((prev) => !prev)
+  })
 
   const handleSubmit = (event) => {
     event.preventDefault()
@@ -17,10 +38,29 @@ export default function RoundScorePanel({
   const noGuessMade = result.skipped && !result.hasPriorGuess
   const byBrand = game.specs.byBrand || {}
   const guessedBrand = noGuessMade ? null : result.guessGpu?.manufacturer
-  const matchedBrandGpu =
-    (guessedBrand && byBrand[guessedBrand]) ||
-    result.breakdown.closestGpu ||
+  const defaultOriginalGpu =
+    game.specs.explicitGpus?.find((g) => g.manufacturer === 'NVIDIA') ||
+    game.specs.explicitGpus?.[0] ||
     game.specs.primaryGpu
+
+  // Always display the brand-matched target GPU when a guess was made
+  const matchedBrandGpu = noGuessMade
+    ? defaultOriginalGpu
+    : result.breakdown.closestGpu ||
+      (guessedBrand && byBrand[guessedBrand]) ||
+      defaultOriginalGpu
+
+  const explicitGpus = Array.isArray(game.specs.explicitGpus)
+    ? game.specs.explicitGpus
+    : []
+  const isBrandInOriginal =
+    !guessedBrand ||
+    explicitGpus.length === 0 ||
+    explicitGpus.some((g) => g.manufacturer === guessedBrand)
+  const showBrandInfo = !noGuessMade && Boolean(guessedBrand) && !isBrandInOriginal
+  const brandInfoMessage = guessedBrand
+    ? `This game doesn't officially list a GPU for ${guessedBrand}. This is the closest equivalent available.`
+    : ''
 
   let badgeClass = 'result-badge result-badge--wrong'
   if (result.skipped) {
@@ -78,8 +118,33 @@ export default function RoundScorePanel({
           <span className="comp-guess">
             {noGuessMade ? '-' : result.guessGpu.shortModel}
           </span>
-          <span className="comp-actual">
-            {matchedBrandGpu?.shortModel || '-'}
+          <span className="comp-actual comp-actual--with-info">
+            <span>{matchedBrandGpu?.shortModel || '-'}</span>
+            {showBrandInfo && (
+              <span className="gpu-info-wrap" ref={infoWrapRef}>
+                <button
+                  type="button"
+                  ref={infoBtnRef}
+                  className="gpu-info-btn"
+                  aria-label={brandInfoMessage}
+                  aria-expanded={infoPinned}
+                >
+                  <span className="ms-icon" aria-hidden="true">
+                    info
+                  </span>
+                </button>
+                <span
+                  role="tooltip"
+                  className={
+                    infoPinned
+                      ? 'gpu-info-popover gpu-info-popover--open'
+                      : 'gpu-info-popover'
+                  }
+                >
+                  {brandInfoMessage}
+                </span>
+              </span>
+            )}
           </span>
           <span className="comp-pts">{result.breakdown.gpuPoints}</span>
         </div>
@@ -133,9 +198,13 @@ export default function RoundScorePanel({
         </div>
       </div>
 
-      <button type="submit" className="primary-action-btn">
+      <button
+        type="submit"
+        className="primary-action-btn"
+        aria-label={isFinalGameOfFixedSession ? 'Finish' : 'Next'}
+        title={isFinalGameOfFixedSession ? 'Finish' : 'Next'}
+      >
         <span className="ms-icon" aria-hidden="true">arrow_forward</span>
-        <span>{isFinalGameOfFixedSession ? 'FINISH' : 'NEXT'}</span>
       </button>
     </form>
   )

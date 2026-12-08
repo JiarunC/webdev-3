@@ -29,7 +29,7 @@ function formatRangeUnit(minBound, maxBound, fullMin, fullMax) {
 export default function HardwareControls({
   gpuCatalog,
   selectedGpu,
-  guessedGpuIds,
+  disabledGpuIds,
   onSelectGpu,
   memoryGb,
   ramBounds = { min: RAM_FULL_MIN, max: RAM_FULL_MAX },
@@ -217,7 +217,7 @@ export default function HardwareControls({
           <GpuComboBox
             gpuCatalog={gpuCatalog}
             selectedGpu={selectedGpu}
-            guessedGpuIds={guessedGpuIds}
+            disabledGpuIds={disabledGpuIds}
             onSelectGpu={onSelectGpu}
             disabled={gpuLocked}
           />

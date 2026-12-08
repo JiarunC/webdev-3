@@ -7,7 +7,7 @@ const BRAND_FILTERS = ['ALL', ...ALLOWED_GPU_BRANDS]
 export default function GpuComboBox({
   gpuCatalog,
   selectedGpu,
-  guessedGpuIds,
+  disabledGpuIds,
   onSelectGpu,
   disabled,
 }) {
@@ -46,6 +46,7 @@ export default function GpuComboBox({
   }, [gpuCatalog, brandFilter, query])
 
   const chooseGpu = (gpu) => {
+    if (!gpu || disabledGpuIds?.has(gpu.id)) return
     onSelectGpu(gpu)
     setQuery('')
     setIsOpen(false)
@@ -73,6 +74,7 @@ export default function GpuComboBox({
 
   const listRef = useDelegatedClick('[data-gpu-id]', (target) => {
     const gpuId = target.getAttribute('data-gpu-id')
+    if (!gpuId || disabledGpuIds?.has(gpuId)) return
     const found = gpuCatalog.find((g) => g.id === gpuId)
     if (found) {
       chooseGpu(found)
@@ -92,34 +94,54 @@ export default function GpuComboBox({
     setActiveIndex(-1)
   }
 
+  const findNextEnabledIndex = (startIdx, step) => {
+    const len = filteredGpus.length
+    if (len === 0) return -1
+    for (let offset = 1; offset <= len; offset += 1) {
+      const candidateIdx = (startIdx + step * offset + len * 2) % len
+      const candidate = filteredGpus[candidateIdx]
+      if (candidate && !disabledGpuIds?.has(candidate.id)) {
+        return candidateIdx
+      }
+    }
+    return -1
+  }
+
   const handleKeyDown = (event) => {
     if (disabled) return
     if (!isOpen && (event.key === 'ArrowDown' || event.key === 'Enter')) {
       event.preventDefault()
       setIsOpen(true)
-      setActiveIndex(event.key === 'ArrowDown' ? 0 : -1)
+      setActiveIndex(
+        event.key === 'ArrowDown' ? findNextEnabledIndex(-1, 1) : -1
+      )
       return
     }
     if (!isOpen) return
 
     if (event.key === 'ArrowDown') {
       event.preventDefault()
-      setActiveIndex((prev) => {
-        if (filteredGpus.length === 0) return -1
-        return prev < 0 ? 0 : (prev + 1) % filteredGpus.length
-      })
+      setActiveIndex((prev) => findNextEnabledIndex(prev < 0 ? -1 : prev, 1))
     } else if (event.key === 'ArrowUp') {
       event.preventDefault()
-      setActiveIndex((prev) => {
-        if (filteredGpus.length === 0) return -1
-        return prev <= 0 ? filteredGpus.length - 1 : prev - 1
-      })
+      setActiveIndex((prev) =>
+        findNextEnabledIndex(prev < 0 ? filteredGpus.length : prev, -1)
+      )
     } else if (event.key === 'Enter') {
       event.preventDefault()
-      if (activeIndex >= 0 && filteredGpus[activeIndex]) {
+      if (
+        activeIndex >= 0 &&
+        filteredGpus[activeIndex] &&
+        !disabledGpuIds?.has(filteredGpus[activeIndex].id)
+      ) {
         chooseGpu(filteredGpus[activeIndex])
-      } else if (query.trim() && filteredGpus.length === 1) {
-        chooseGpu(filteredGpus[0])
+      } else if (query.trim()) {
+        const enabledMatches = filteredGpus.filter(
+          (g) => !disabledGpuIds?.has(g.id)
+        )
+        if (enabledMatches.length === 1) {
+          chooseGpu(enabledMatches[0])
+        }
       }
     } else if (event.key === 'Escape') {
       event.preventDefault()
@@ -186,14 +208,18 @@ export default function GpuComboBox({
               <div className="gpu-combobox-empty">NO MATCH</div>
             ) : (
               filteredGpus.map((gpu, idx) => {
+                const isOptionDisabled = Boolean(disabledGpuIds?.has(gpu.id))
                 const isSelected = selectedGpu?.id === gpu.id
-                const isHighlighted = activeIndex >= 0 && idx === activeIndex
-                const wasGuessed = guessedGpuIds?.has(gpu.id)
+                const isHighlighted =
+                  !isOptionDisabled && activeIndex >= 0 && idx === activeIndex
 
                 let itemClass = 'gpu-combobox-option'
-                if (wasGuessed) itemClass += ' gpu-combobox-option--guessed'
-                if (isSelected) itemClass += ' gpu-combobox-option--selected'
-                if (isHighlighted) itemClass += ' gpu-combobox-option--active'
+                if (isOptionDisabled) {
+                  itemClass += ' gpu-combobox-option--disabled'
+                } else {
+                  if (isSelected) itemClass += ' gpu-combobox-option--selected'
+                  if (isHighlighted) itemClass += ' gpu-combobox-option--active'
+                }
 
                 return (
                   <button
@@ -201,6 +227,8 @@ export default function GpuComboBox({
                     type="button"
                     data-gpu-id={gpu.id}
                     className={itemClass}
+                    disabled={isOptionDisabled}
+                    aria-disabled={isOptionDisabled}
                   >
                     <span className="gpu-opt-vendor">{gpu.manufacturer}</span>
                     <span className="gpu-opt-name">{gpu.shortModel}</span>
