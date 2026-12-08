@@ -14,30 +14,33 @@ export default function RoundScorePanel({
     onNextRound()
   }
 
+  const noGuessMade = result.skipped && !result.hasPriorGuess
   const byBrand = game.specs.byBrand || {}
-  const counterpartLine = ['NVIDIA', 'AMD', 'Intel']
-    .map((b) => byBrand[b]?.shortModel)
-    .filter(Boolean)
-    .join(' | ')
+  const guessedBrand = noGuessMade ? null : result.guessGpu?.manufacturer
+  const matchedBrandGpu =
+    (guessedBrand && byBrand[guessedBrand]) ||
+    result.breakdown.closestGpu ||
+    game.specs.primaryGpu
+
+  let badgeClass = 'result-badge result-badge--wrong'
+  if (result.skipped) {
+    badgeClass = 'result-badge result-badge--skipped'
+  } else if (result.isCorrect) {
+    badgeClass = 'result-badge result-badge--correct'
+  }
+
+  let badgeLabel = `P${result.finalPhase}`
+  if (result.skipped) {
+    badgeLabel = result.hasPriorGuess
+      ? `SKIPPED (P${result.finalPhase})`
+      : 'SKIPPED'
+  }
 
   return (
     <form className="round-score-panel" onSubmit={handleSubmit}>
       <header className="result-header-bar">
         <h1 className="result-game-title">{game.name}</h1>
-        <span
-          className={
-            result.isCorrect
-              ? 'result-badge result-badge--hit'
-              : 'result-badge'
-          }
-        >
-          <span className="ms-icon" aria-hidden="true">
-            {result.isCorrect ? 'check' : result.skipped ? 'fast_forward' : 'close'}
-          </span>
-          <span>
-            {result.skipped ? 'SKIPPED' : `P${result.finalPhase}`}
-          </span>
-        </span>
+        <span className={badgeClass}>{badgeLabel}</span>
       </header>
 
       {result.masteredP1P2 && (
@@ -67,22 +70,24 @@ export default function RoundScorePanel({
           <span>SPEC</span>
           <span>GUESS</span>
           <span>ACTUAL</span>
-          <span>PTS</span>
+          <span>POINTS</span>
         </div>
 
         <div className="comp-row">
           <span className="comp-part">GPU</span>
           <span className="comp-guess">
-            {result.skipped ? '-' : result.guessGpu.shortModel}
+            {noGuessMade ? '-' : result.guessGpu.shortModel}
           </span>
-          <span className="comp-actual">{counterpartLine}</span>
+          <span className="comp-actual">
+            {matchedBrandGpu?.shortModel || '-'}
+          </span>
           <span className="comp-pts">{result.breakdown.gpuPoints}</span>
         </div>
 
         <div className="comp-row">
           <span className="comp-part">RAM</span>
           <span className="comp-guess">
-            {result.skipped ? '-' : `${result.guessMemGb} GB`}
+            {noGuessMade ? '-' : `${result.guessMemGb} GB`}
           </span>
           <span className="comp-actual">{game.specs.memoryGb} GB</span>
           <span className="comp-pts">{result.breakdown.memPoints}</span>
@@ -91,7 +96,7 @@ export default function RoundScorePanel({
         <div className="comp-row">
           <span className="comp-part">DISK</span>
           <span className="comp-guess">
-            {result.skipped ? '-' : `${result.guessStorageGb} GB`}
+            {noGuessMade ? '-' : `${result.guessStorageGb} GB`}
           </span>
           <span className="comp-actual">{game.specs.storageGb} GB</span>
           <span className="comp-pts">{result.breakdown.storagePoints}</span>

@@ -63,9 +63,8 @@ export function evaluateGuessAccuracy({
   const memTolerance = targetSpecs.memoryGb > 12 ? 2 : 0
   const memMatch = memDiff <= memTolerance
 
-  // Storage matching: within 10% or 2 GB
-  const storageTolerance = Math.max(2, Math.round(targetSpecs.storageGb * 0.1))
-  const storageMatch = storageDiff <= storageTolerance
+  // Exact storage matching: do not count as correct or lock slider unless exact GB matches
+  const storageMatch = storageDiff === 0
 
   return {
     isCorrect: gpuMatch && memMatch && storageMatch,

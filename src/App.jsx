@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import './App.css'
 import DebugSidebar from './components/DebugSidebar.jsx'
+import DevConsoleOverlay from './components/DevConsoleOverlay.jsx'
 import DiscoveryStage from './components/DiscoveryStage.jsx'
 import HardwareControls from './components/HardwareControls.jsx'
-import PosterGridBackground from './components/PosterGridBackground.jsx'
 import PreGameSetup from './components/PreGameSetup.jsx'
 import RoundScorePanel from './components/RoundScorePanel.jsx'
 import SessionSummary from './components/SessionSummary.jsx'
@@ -16,7 +16,7 @@ import {
   getLockedGameIds,
   recordCompletedSessionScore,
   recordGpuBrandPick,
-  saveLockedGameId,
+  saveLockedGame,
 } from './services/storageService.js'
 import {
   calculateFinalRoundScore,
@@ -28,6 +28,9 @@ const INITIAL_FIELD_STATUS = {
   memory: 'idle',
   storage: 'idle',
 }
+
+const INITIAL_RAM_BOUNDS = { min: 1, max: 64 }
+const INITIAL_DISK_BOUNDS = { min: 1, max: 250 }
 
 export default function App() {
   const [gpuCatalog, setGpuCatalog] = useState([])
@@ -50,13 +53,18 @@ export default function App() {
   const [currentGame, setCurrentGame] = useState(null)
   const [phase, setPhase] = useState(1)
   const [roundElapsedSec, setRoundElapsedSec] = useState(0)
+  const [debugMode, setDebugMode] = useState(false)
   const [debugOpen, setDebugOpen] = useState(true)
+  const [consoleOpen, setConsoleOpen] = useState(false)
 
   const [selectedGpu, setSelectedGpu] = useState(null)
   const [guessedGpuIds, setGuessedGpuIds] = useState(() => new Set())
   const [memoryGb, setMemoryGb] = useState(8)
   const [storageGb, setStorageGb] = useState(40)
+  const [ramBounds, setRamBounds] = useState(INITIAL_RAM_BOUNDS)
+  const [diskBounds, setDiskBounds] = useState(INITIAL_DISK_BOUNDS)
   const [fieldStatus, setFieldStatus] = useState(INITIAL_FIELD_STATUS)
+  const [lastSubmittedGuess, setLastSubmittedGuess] = useState(null)
 
   const [aiFacts, setAiFacts] = useState(null)
   const [isAiFactsLoading, setIsAiFactsLoading] = useState(false)
@@ -68,6 +76,7 @@ export default function App() {
   const usedIdsRef = useRef(new Set())
   const prefetchedNextGameRef = useRef(null)
   const aiFactsCacheRef = useRef(new Map())
+  const snarkReqIdRef = useRef(0)
 
   useEffect(() => {
     let mounted = true
@@ -84,6 +93,30 @@ export default function App() {
     return () => {
       mounted = false
     }
+  }, [])
+
+  // Global listener for ` (backtick) to toggle dev console overlay
+  useEffect(() => {
+    const handleGlobalKeyDown = (event) => {
+      if (event.key === '`' || (!event.shiftKey && event.code === 'Backquote')) {
+        event.preventDefault()
+        setConsoleOpen((prev) => !prev)
+      } else if (event.key === 'Escape') {
+        setConsoleOpen(false)
+      }
+    }
+    window.addEventListener('keydown', handleGlobalKeyDown)
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown)
+  }, [])
+
+  const handleToggleCheats = useCallback(() => {
+    setDebugMode((prev) => {
+      const next = !prev
+      if (next) {
+        setDebugOpen(true)
+      }
+      return next
+    })
   }, [])
 
   const hasAiFacts = Boolean(aiFacts)
@@ -151,10 +184,14 @@ export default function App() {
       setRoundElapsedSec(0)
       setGuessedGpuIds(new Set())
       setFieldStatus(INITIAL_FIELD_STATUS)
+      setLastSubmittedGuess(null)
+      snarkReqIdRef.current += 1
       setSnarkText('')
       setIsSnarkLoading(false)
       setAiFacts(null)
 
+      setRamBounds(INITIAL_RAM_BOUNDS)
+      setDiskBounds(INITIAL_DISK_BOUNDS)
       setMemoryGb(8)
       setStorageGb(40)
 
@@ -180,6 +217,7 @@ export default function App() {
     setHistory([])
     setAverageOutcome(null)
     setLastRoundResult(null)
+    setLastSubmittedGuess(null)
     setErrorMessage('')
     setScreen('loading_game')
 
@@ -203,16 +241,62 @@ export default function App() {
 
   const handleChangeMemory = (val) => {
     if (fieldStatus.memory === 'correct') return
-    setMemoryGb(val)
+    const parsed = Number(val)
+    const safeVal = Number.isNaN(parsed) ? ramBounds.min : Math.round(parsed)
+    setMemoryGb(Math.min(ramBounds.max, Math.max(ramBounds.min, safeVal)))
   }
 
   const handleChangeStorage = (val) => {
     if (fieldStatus.storage === 'correct') return
-    setStorageGb(val)
+    const parsed = Number(val)
+    const safeVal = Number.isNaN(parsed) ? diskBounds.min : Math.round(parsed)
+    setStorageGb(Math.min(diskBounds.max, Math.max(diskBounds.min, safeVal)))
   }
 
-  const handleSubmitGuess = () => {
+  const handleSubmitGuess = (ramOverride, diskOverride) => {
     if (!currentGame || !selectedGpu) return
+
+    const effectiveRam =
+      fieldStatus.memory === 'correct'
+        ? memoryGb
+        : Math.min(
+            ramBounds.max,
+            Math.max(
+              ramBounds.min,
+              Math.round(
+                typeof ramOverride === 'number' && !Number.isNaN(ramOverride)
+                  ? ramOverride
+                  : memoryGb
+              )
+            )
+          )
+
+    const effectiveDisk =
+      fieldStatus.storage === 'correct'
+        ? storageGb
+        : Math.min(
+            diskBounds.max,
+            Math.max(
+              diskBounds.min,
+              Math.round(
+                typeof diskOverride === 'number' && !Number.isNaN(diskOverride)
+                  ? diskOverride
+                  : storageGb
+              )
+            )
+          )
+
+    if (effectiveRam !== memoryGb) setMemoryGb(effectiveRam)
+    if (effectiveDisk !== storageGb) setStorageGb(effectiveDisk)
+
+    setLastSubmittedGuess({
+      guessGpu: selectedGpu,
+      guessMemGb: effectiveRam,
+      guessStorageGb: effectiveDisk,
+      phase,
+      roundTimeSeconds: roundElapsedSec,
+      peekedPhaseAfterGuess: null,
+    })
 
     // Mark the guessed GPU as tried so it grays out in the dropdown list,
     // and track brand preference for border trace tinting.
@@ -228,8 +312,8 @@ export default function App() {
 
     const evalResult = evaluateGuessAccuracy({
       guessGpu: selectedGpu,
-      guessMemGb: memoryGb,
-      guessStorageGb: storageGb,
+      guessMemGb: effectiveRam,
+      guessStorageGb: effectiveDisk,
       targetSpecs: currentGame.specs,
     })
 
@@ -261,10 +345,12 @@ export default function App() {
       nextFieldStatus.storage === 'correct'
 
     if (allThreeCorrect || phase >= 6) {
+      snarkReqIdRef.current += 1
+      setIsSnarkLoading(false)
       const breakdown = calculateFinalRoundScore({
         guessGpu: selectedGpu,
-        guessMemGb: memoryGb,
-        guessStorageGb: storageGb,
+        guessMemGb: effectiveRam,
+        guessStorageGb: effectiveDisk,
         targetSpecs: currentGame.specs,
         finalPhase: phase,
         roundTimeSeconds: roundElapsedSec,
@@ -274,7 +360,11 @@ export default function App() {
 
       const masteredP1P2 = allThreeCorrect && (phase === 1 || phase === 2)
       if (masteredP1P2) {
-        const updatedLocked = saveLockedGameId(currentGame.id)
+        const updatedLocked = saveLockedGame({
+          id: currentGame.id,
+          name: currentGame.name,
+          poster: currentGame.poster,
+        })
         setLockedIds(updatedLocked)
       }
 
@@ -299,8 +389,8 @@ export default function App() {
         finalPhase: phase,
         masteredP1P2,
         guessGpu: selectedGpu,
-        guessMemGb: memoryGb,
-        guessStorageGb: storageGb,
+        guessMemGb: effectiveRam,
+        guessStorageGb: effectiveDisk,
         breakdown,
       })
 
@@ -308,17 +398,58 @@ export default function App() {
       return
     }
 
+    // Narrow valid RAM range if RAM guess was wrong
+    if (nextFieldStatus.memory === 'wrong') {
+      const targetRam = currentGame.specs.memoryGb
+      const nextRamMin =
+        effectiveRam < targetRam
+          ? Math.max(ramBounds.min, effectiveRam + 1)
+          : ramBounds.min
+      const nextRamMax =
+        effectiveRam > targetRam
+          ? Math.min(ramBounds.max, effectiveRam - 1)
+          : ramBounds.max
+      const clampedNextMin = Math.min(nextRamMin, nextRamMax)
+      const clampedNextMax = Math.max(nextRamMin, nextRamMax)
+      setRamBounds({ min: clampedNextMin, max: clampedNextMax })
+      setMemoryGb(
+        Math.min(clampedNextMax, Math.max(clampedNextMin, effectiveRam))
+      )
+    }
+
+    // Narrow valid DISK range if DISK guess was wrong
+    if (nextFieldStatus.storage === 'wrong') {
+      const targetDisk = currentGame.specs.storageGb
+      const nextDiskMin =
+        effectiveDisk < targetDisk
+          ? Math.max(diskBounds.min, effectiveDisk + 1)
+          : diskBounds.min
+      const nextDiskMax =
+        effectiveDisk > targetDisk
+          ? Math.min(diskBounds.max, effectiveDisk - 1)
+          : diskBounds.max
+      const clampedNextMin = Math.min(nextDiskMin, nextDiskMax)
+      const clampedNextMax = Math.max(nextDiskMin, nextDiskMax)
+      setDiskBounds({ min: clampedNextMin, max: clampedNextMax })
+      setStorageGb(
+        Math.min(clampedNextMax, Math.max(clampedNextMin, effectiveDisk))
+      )
+    }
+
     const failedPhase = phase
     setPhase(phase + 1)
 
+    snarkReqIdRef.current += 1
+    const requestId = snarkReqIdRef.current
     setIsSnarkLoading(true)
     fetchWrongGuessSnark({
       gameName: currentGame.name,
       guessedGpu: selectedGpu.shortModel,
-      guessedRam: memoryGb,
-      guessedStorage: storageGb,
+      guessedRam: effectiveRam,
+      guessedStorage: effectiveDisk,
       phase: failedPhase,
     }).then((snark) => {
+      if (snarkReqIdRef.current !== requestId) return
       setSnarkText(snark)
       setIsSnarkLoading(false)
     })
@@ -327,7 +458,13 @@ export default function App() {
   const handleJumpToPhase = (targetPhase) => {
     const target = Number(targetPhase)
     if (!target || target <= phase || target > 6) return
+    snarkReqIdRef.current += 1
+    setIsSnarkLoading(false)
+    setSnarkText('')
     setPhase(target)
+    setLastSubmittedGuess((prev) =>
+      prev ? { ...prev, peekedPhaseAfterGuess: target } : null
+    )
   }
 
   const handleSkipPhase = () => {
@@ -336,6 +473,60 @@ export default function App() {
 
   const handleSkipRound = () => {
     if (!currentGame) return
+    snarkReqIdRef.current += 1
+    setIsSnarkLoading(false)
+    setSnarkText('')
+
+    if (lastSubmittedGuess) {
+      const scoredPhase =
+        lastSubmittedGuess.peekedPhaseAfterGuess || lastSubmittedGuess.phase
+      const scoredTime = lastSubmittedGuess.peekedPhaseAfterGuess
+        ? roundElapsedSec
+        : lastSubmittedGuess.roundTimeSeconds
+
+      const breakdown = calculateFinalRoundScore({
+        guessGpu: lastSubmittedGuess.guessGpu,
+        guessMemGb: lastSubmittedGuess.guessMemGb,
+        guessStorageGb: lastSubmittedGuess.guessStorageGb,
+        targetSpecs: currentGame.specs,
+        finalPhase: scoredPhase,
+        roundTimeSeconds: scoredTime,
+        isCorrect: false,
+        priorStreakPhases: streakPhases,
+      })
+
+      const nextTotal = totalScore + breakdown.roundScore
+      setTotalScore(nextTotal)
+      setStreakPhases(breakdown.updatedStreakPhases)
+      setHistory((prev) => [
+        ...prev,
+        {
+          gameId: currentGame.id,
+          gameName: currentGame.name,
+          isCorrect: false,
+          skipped: true,
+          hasPriorGuess: true,
+          finalPhase: scoredPhase,
+          score: breakdown.roundScore,
+        },
+      ])
+
+      setLastRoundResult({
+        isCorrect: false,
+        skipped: true,
+        hasPriorGuess: true,
+        finalPhase: scoredPhase,
+        masteredP1P2: false,
+        guessGpu: lastSubmittedGuess.guessGpu,
+        guessMemGb: lastSubmittedGuess.guessMemGb,
+        guessStorageGb: lastSubmittedGuess.guessStorageGb,
+        breakdown,
+      })
+
+      setScreen('round_result')
+      return
+    }
+
     const totalTimeSeconds = Math.max(0, Math.round(roundElapsedSec * 10) / 10)
 
     setStreakPhases([])
@@ -346,6 +537,7 @@ export default function App() {
         gameName: currentGame.name,
         isCorrect: false,
         skipped: true,
+        hasPriorGuess: false,
         finalPhase: phase,
         score: 0,
       },
@@ -354,6 +546,7 @@ export default function App() {
     setLastRoundResult({
       isCorrect: false,
       skipped: true,
+      hasPriorGuess: false,
       finalPhase: phase,
       masteredP1P2: false,
       guessGpu: selectedGpu,
@@ -445,14 +638,21 @@ export default function App() {
 
   return (
     <div className="app-viewport">
-      <PosterGridBackground />
+      {debugMode && (
+        <DebugSidebar
+          isOpen={debugOpen}
+          onToggle={() => setDebugOpen((prev) => !prev)}
+          currentGame={currentGame}
+          isPlaying={screen === 'playing' || screen === 'round_result'}
+        />
+      )}
 
-      <DebugSidebar
-        isOpen={debugOpen}
-        onToggle={() => setDebugOpen((prev) => !prev)}
-        currentGame={currentGame}
-        isPlaying={screen === 'playing' || screen === 'round_result'}
-      />
+      {consoleOpen && (
+        <DevConsoleOverlay
+          onClose={() => setConsoleOpen(false)}
+          onToggleCheats={handleToggleCheats}
+        />
+      )}
 
       <main className="queue-shell">
         {screen === 'playing' && currentGame && (
@@ -529,8 +729,10 @@ export default function App() {
               guessedGpuIds={guessedGpuIds}
               onSelectGpu={handleSelectGpu}
               memoryGb={memoryGb}
+              ramBounds={ramBounds}
               onChangeMemory={handleChangeMemory}
               storageGb={storageGb}
+              diskBounds={diskBounds}
               onChangeStorage={handleChangeStorage}
               fieldStatus={fieldStatus}
               phase={phase}

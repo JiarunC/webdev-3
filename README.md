@@ -9,12 +9,9 @@
     Other basic ideas
 
 ## Potential Features
-    Guess Game Name
-    Guess Metacritic Score
+    Guess Timeline
     Easter Eggs
     GPU Overview List
-    Locked Games View
-    Previous Games
 
 ## Issues
     Styling

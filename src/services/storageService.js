@@ -1,4 +1,5 @@
 const LOCKED_GAMES_KEY = 'hwgsr_locked_games_p1_p2'
+const LOCKED_GAMES_META_KEY = 'hwgsr_locked_games_details'
 const AVERAGES_MAP_KEY = 'hwgsr_setting_averages'
 const AVERAGES_META_KEY = 'hwgsr_setting_runs'
 const BRAND_PICKS_KEY = 'hwgsr_gpu_brand_picks'
@@ -71,7 +72,33 @@ export function getLockedGameIds() {
   return new Set()
 }
 
-export function saveLockedGameId(gameId) {
+export function getLockedGamesMetaMap() {
+  try {
+    const raw = localStorage.getItem(LOCKED_GAMES_META_KEY)
+    const parsed = raw ? JSON.parse(raw) : {}
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+export function cacheLockedGameDetails(game) {
+  if (!game?.id) return
+  const metaMap = getLockedGamesMetaMap()
+  metaMap[String(game.id)] = {
+    id: Number(game.id),
+    name: game.name || `Game #${game.id}`,
+    poster: game.poster || '',
+  }
+  try {
+    localStorage.setItem(LOCKED_GAMES_META_KEY, JSON.stringify(metaMap))
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function saveLockedGame(game) {
+  const gameId = typeof game === 'object' ? game?.id : game
   if (!gameId) return getLockedGameIds()
   const existing = getLockedGameIds()
   existing.add(Number(gameId))
@@ -80,7 +107,37 @@ export function saveLockedGameId(gameId) {
   } catch {
     // Ignore storage quota errors
   }
+  if (typeof game === 'object' && game?.name) {
+    cacheLockedGameDetails(game)
+  }
   return existing
+}
+
+export function saveLockedGameId(gameId) {
+  return saveLockedGame(gameId)
+}
+
+export function getLockedGamesEntries() {
+  const ids = Array.from(getLockedGameIds())
+  const metaMap = getLockedGamesMetaMap()
+  const entries = []
+  const missingIds = []
+
+  for (const id of ids) {
+    const found = metaMap[String(id)]
+    if (found && found.name && found.poster) {
+      entries.push(found)
+    } else {
+      missingIds.push(id)
+      entries.push({
+        id,
+        name: found?.name || `Loading #${id}...`,
+        poster: found?.poster || '',
+      })
+    }
+  }
+
+  return { entries, missingIds }
 }
 
 export function getAllSavedAverages() {

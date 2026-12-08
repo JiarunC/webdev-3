@@ -14,7 +14,7 @@ export default function GpuComboBox({
   const [query, setQuery] = useState('')
   const [brandFilter, setBrandFilter] = useState('ALL')
   const [isOpen, setIsOpen] = useState(false)
-  const [activeIndex, setActiveIndex] = useState(0)
+  const [activeIndex, setActiveIndex] = useState(-1)
   const wrapperRef = useRef(null)
 
   useEffect(() => {
@@ -57,7 +57,7 @@ export default function GpuComboBox({
       const next = !prev
       if (next) {
         setQuery('')
-        setActiveIndex(0)
+        setActiveIndex(-1)
       }
       return next
     })
@@ -67,7 +67,7 @@ export default function GpuComboBox({
     const picked = target.getAttribute('data-brand')
     if (picked) {
       setBrandFilter(picked)
-      setActiveIndex(0)
+      setActiveIndex(-1)
     }
   })
 
@@ -83,13 +83,13 @@ export default function GpuComboBox({
     if (disabled) return
     setIsOpen(true)
     setQuery('')
-    setActiveIndex(0)
+    setActiveIndex(-1)
   }
 
   const handleInputChange = (event) => {
     setQuery(event.target.value)
     setIsOpen(true)
-    setActiveIndex(0)
+    setActiveIndex(-1)
   }
 
   const handleKeyDown = (event) => {
@@ -97,30 +97,34 @@ export default function GpuComboBox({
     if (!isOpen && (event.key === 'ArrowDown' || event.key === 'Enter')) {
       event.preventDefault()
       setIsOpen(true)
+      setActiveIndex(event.key === 'ArrowDown' ? 0 : -1)
       return
     }
     if (!isOpen) return
 
     if (event.key === 'ArrowDown') {
       event.preventDefault()
-      setActiveIndex((prev) =>
-        filteredGpus.length > 0 ? (prev + 1) % filteredGpus.length : 0
-      )
+      setActiveIndex((prev) => {
+        if (filteredGpus.length === 0) return -1
+        return prev < 0 ? 0 : (prev + 1) % filteredGpus.length
+      })
     } else if (event.key === 'ArrowUp') {
       event.preventDefault()
-      setActiveIndex((prev) =>
-        filteredGpus.length > 0
-          ? (prev - 1 + filteredGpus.length) % filteredGpus.length
-          : 0
-      )
+      setActiveIndex((prev) => {
+        if (filteredGpus.length === 0) return -1
+        return prev <= 0 ? filteredGpus.length - 1 : prev - 1
+      })
     } else if (event.key === 'Enter') {
       event.preventDefault()
-      if (filteredGpus[activeIndex]) {
+      if (activeIndex >= 0 && filteredGpus[activeIndex]) {
         chooseGpu(filteredGpus[activeIndex])
+      } else if (query.trim() && filteredGpus.length === 1) {
+        chooseGpu(filteredGpus[0])
       }
     } else if (event.key === 'Escape') {
       event.preventDefault()
       setIsOpen(false)
+      setActiveIndex(-1)
     }
   }
 
@@ -183,7 +187,7 @@ export default function GpuComboBox({
             ) : (
               filteredGpus.map((gpu, idx) => {
                 const isSelected = selectedGpu?.id === gpu.id
-                const isHighlighted = idx === activeIndex
+                const isHighlighted = activeIndex >= 0 && idx === activeIndex
                 const wasGuessed = guessedGpuIds?.has(gpu.id)
 
                 let itemClass = 'gpu-combobox-option'

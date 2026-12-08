@@ -235,6 +235,12 @@ async function validateAndHydrateCandidate(listItem, gpuCatalog, difficulty) {
 
   if (movies.length < 1) return null
 
+  const cleanDescription = String(
+    detail.description_raw || stripHtmlToLines(detail.description).join(' ') || ''
+  )
+    .replace(/\s+/g, ' ')
+    .trim()
+
   return {
     id: detail.id,
     name: detail.name,
@@ -242,10 +248,20 @@ async function validateAndHydrateCandidate(listItem, gpuCatalog, difficulty) {
     released: detail.released,
     developers: developers.join(', '),
     publishers: publishers.join(', '),
+    description: cleanDescription || `${detail.name} (${detail.released}).`,
     screenshots,
     movies,
     added: detail.added || listItem.added || 0,
     specs: parsedSpecs,
+  }
+}
+
+export async function fetchGameSummaryById(gameId) {
+  const detail = await fetchJson(`${RAWG_BASE}/games/${gameId}?key=${RAWG_API_KEY}`)
+  return {
+    id: detail.id,
+    name: detail.name || `Game #${gameId}`,
+    poster: detail.background_image || '',
   }
 }
 

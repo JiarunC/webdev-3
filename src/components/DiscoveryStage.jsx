@@ -279,77 +279,105 @@ export default function DiscoveryStage({
           </div>
         </div>
 
-        <div className="info-rack">
-          <div className="title-module">
-            <h1 className="game-title">{game.name}</h1>
-          </div>
+        <div className="info-rack-col">
+          <div className="info-rack">
+            <div className="title-module">
+              <h1 className="game-title">{game.name}</h1>
+            </div>
 
-          <div className="credits-module">
-            <div className="spec-row" title="Release Date">
-              <span className="ms-icon spec-icon" aria-hidden="true">
-                calendar_today
-              </span>
-              <span className={phase >= 3 ? 'spec-val' : 'spec-val spec-val--locked'}>
-                {phase >= 3 ? (
-                  game.released
-                ) : (
-                  <span className="ms-icon" aria-hidden="true">lock</span>
-                )}
-              </span>
+            <div className="credits-module">
+              <div className="spec-row" title="Release Date">
+                <span className="ms-icon spec-icon" aria-hidden="true">
+                  calendar_today
+                </span>
+                <span className={phase >= 3 ? 'spec-val' : 'spec-val spec-val--locked'}>
+                  {phase >= 3 ? (
+                    game.released
+                  ) : (
+                    <span className="ms-icon" aria-hidden="true">lock</span>
+                  )}
+                </span>
+              </div>
+              <div className="spec-row" title="Developer">
+                <span className="ms-icon spec-icon" aria-hidden="true">
+                  terminal
+                </span>
+                <span className={phase >= 3 ? 'spec-val' : 'spec-val spec-val--locked'}>
+                  {phase >= 3 ? (
+                    game.developers
+                  ) : (
+                    <span className="ms-icon" aria-hidden="true">lock</span>
+                  )}
+                </span>
+              </div>
+              <div className="spec-row" title="Publisher">
+                <span className="ms-icon spec-icon" aria-hidden="true">
+                  domain
+                </span>
+                <span className={phase >= 3 ? 'spec-val' : 'spec-val spec-val--locked'}>
+                  {phase >= 3 ? (
+                    game.publishers
+                  ) : (
+                    <span className="ms-icon" aria-hidden="true">lock</span>
+                  )}
+                </span>
+              </div>
             </div>
-            <div className="spec-row" title="Developer">
-              <span className="ms-icon spec-icon" aria-hidden="true">
-                terminal
-              </span>
-              <span className={phase >= 3 ? 'spec-val' : 'spec-val spec-val--locked'}>
-                {phase >= 3 ? (
-                  game.developers
-                ) : (
-                  <span className="ms-icon" aria-hidden="true">lock</span>
-                )}
-              </span>
-            </div>
-            <div className="spec-row" title="Publisher">
-              <span className="ms-icon spec-icon" aria-hidden="true">
-                domain
-              </span>
-              <span className={phase >= 3 ? 'spec-val' : 'spec-val spec-val--locked'}>
-                {phase >= 3 ? (
-                  game.publishers
-                ) : (
-                  <span className="ms-icon" aria-hidden="true">lock</span>
-                )}
-              </span>
-            </div>
-          </div>
 
-          <div className="ai-facts-module">
-            <div className="ai-channels-list">
-              {PHASE_5_PROMPTS.map((preset, idx) => {
-                const loadedItem = aiFacts?.[idx]
-                return (
-                  <div key={preset.id} className="ai-channel-card">
-                    <span className="ms-icon ai-channel-icon" aria-hidden="true">
-                      {preset.icon}
-                    </span>
-                    <div
-                      className={
-                        phase >= 5
-                          ? 'ai-channel-text'
-                          : 'ai-channel-text ai-channel-text--locked'
-                      }
-                    >
-                      {phase < 5 ? (
-                        <span className="ms-icon" aria-hidden="true">lock</span>
-                      ) : isAiFactsLoading && !loadedItem ? (
-                        '...'
-                      ) : (
-                        loadedItem?.text || '-'
-                      )}
+            <div className="ai-facts-module">
+              <div className="ai-channels-list">
+                {PHASE_5_PROMPTS.map((preset, idx) => {
+                  const loadedItem = aiFacts?.[idx]
+                  return (
+                    <div key={preset.id} className="ai-channel-card">
+                      <span className="ms-icon ai-channel-icon" aria-hidden="true">
+                        {preset.icon}
+                      </span>
+                      <div
+                        className={
+                          phase >= 5
+                            ? 'ai-channel-text'
+                            : 'ai-channel-text ai-channel-text--locked'
+                        }
+                      >
+                        {phase < 5 ? (
+                          <span className="ms-icon" aria-hidden="true">lock</span>
+                        ) : isAiFactsLoading && !loadedItem ? (
+                          '...'
+                        ) : (
+                          loadedItem?.text || '-'
+                        )}
+                      </div>
                     </div>
+                  )
+                })}
+
+                <div
+                  className={
+                    phase >= 5
+                      ? 'ai-channel-card ai-channel-card--desc'
+                      : 'ai-channel-card'
+                  }
+                  title="Game Description"
+                >
+                  <span className="ms-icon ai-channel-icon" aria-hidden="true">
+                    subject
+                  </span>
+                  <div
+                    className={
+                      phase >= 5
+                        ? 'ai-channel-text'
+                        : 'ai-channel-text ai-channel-text--locked'
+                    }
+                  >
+                    {phase < 5 ? (
+                      <span className="ms-icon" aria-hidden="true">lock</span>
+                    ) : (
+                      game.description || '-'
+                    )}
                   </div>
-                )
-              })}
+                </div>
+              </div>
             </div>
           </div>
         </div>

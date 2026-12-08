@@ -29,10 +29,10 @@ export default function SessionSummary({
       </header>
 
       {averageOutcome?.improved && (
-        <div className="congrats-banner" role="status">
+        <div className="congrats-banner" role="status" aria-label="Lifetime Average">
           <h2 className="congrats-heading">
             <span className="ms-icon" aria-hidden="true">trending_up</span>
-            <span>NEW HIGH AVERAGE</span>
+            <span>NEW HIGH LIFETIME AVERAGE</span>
           </h2>
           <div className="congrats-stats">
             <span>{averageOutcome.previousAverage.toLocaleString()}</span>
@@ -43,8 +43,8 @@ export default function SessionSummary({
       )}
 
       {averageOutcome?.saved && !averageOutcome?.improved && (
-        <div className="benchmark-note">
-          AVG: {averageOutcome.newAverage.toLocaleString()}
+        <div className="benchmark-note" aria-label="Lifetime Average">
+          LIFETIME AVERAGE: {averageOutcome.newAverage.toLocaleString()}
         </div>
       )}
 
@@ -72,7 +72,9 @@ export default function SessionSummary({
             <span className="history-title">{item.gameName}</span>
             <span>
               {item.skipped
-                ? 'SKIP'
+                ? item.hasPriorGuess
+                  ? `SKIP (P${item.finalPhase})`
+                  : 'SKIP'
                 : item.isCorrect
                   ? `P${item.finalPhase}`
                   : '-'}
@@ -82,9 +84,13 @@ export default function SessionSummary({
         ))}
       </div>
 
-      <button type="submit" className="primary-action-btn">
+      <button
+        type="submit"
+        className="primary-action-btn"
+        aria-label="Play Again"
+        title="Play Again"
+      >
         <span className="ms-icon" aria-hidden="true">replay</span>
-        <span>AGAIN</span>
       </button>
     </form>
   )
