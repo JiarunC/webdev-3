@@ -1,4 +1,4 @@
-# Video Game Hardware Specs Guesser
+# Spec Guesser
 
 ## Implemented
     GPU - RAM - CPU
@@ -10,6 +10,5 @@
 
 ## Potential Features
     Guess Timeline
-    Easter Eggs
 ## Issues
     Styling

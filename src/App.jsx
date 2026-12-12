@@ -1018,7 +1018,7 @@ export default function App() {
             <h1 className="loading-title">ERROR</h1>
             <p className="loading-sub">{errorMessage}</p>
             <button type="button" ref={retryBtnRef} className="primary-action-btn">
-              BACK
+              <span>BACK</span>
             </button>
           </div>
         )}

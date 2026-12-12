@@ -1,10 +1,38 @@
-const LOCKED_GAMES_MIN_KEY = 'hwgsr_locked_games_p1_p2'
-const LOCKED_GAMES_REC_KEY = 'hwgsr_locked_games_p1_p2_rec'
-const LOCKED_GAMES_META_KEY = 'hwgsr_locked_games_details'
-const AVERAGES_MAP_KEY = 'hwgsr_setting_averages'
-const AVERAGES_META_KEY = 'hwgsr_setting_runs'
-const BRAND_PICKS_KEY = 'hwgsr_gpu_brand_picks'
+const LOCKED_GAMES_MIN_KEY = 'spec_guesser_locked_games_p1_p2'
+const LOCKED_GAMES_REC_KEY = 'spec_guesser_locked_games_p1_p2_rec'
+const LOCKED_GAMES_META_KEY = 'spec_guesser_locked_games_details'
+const AVERAGES_MAP_KEY = 'spec_guesser_setting_averages'
+const AVERAGES_META_KEY = 'spec_guesser_setting_runs'
+const BRAND_PICKS_KEY = 'spec_guesser_gpu_brand_picks'
 const BRAND_WINDOW_SIZE = 10
+
+const LEGACY_KEY_MIGRATIONS = [
+  ['hwgsr_locked_games_p1_p2', LOCKED_GAMES_MIN_KEY],
+  ['hwgsr_locked_games_p1_p2_rec', LOCKED_GAMES_REC_KEY],
+  ['hwgsr_locked_games_details', LOCKED_GAMES_META_KEY],
+  ['hwgsr_setting_averages', AVERAGES_MAP_KEY],
+  ['hwgsr_setting_runs', AVERAGES_META_KEY],
+  ['hwgsr_gpu_brand_picks', BRAND_PICKS_KEY],
+]
+
+function migrateLegacyBrandingKeys() {
+  if (typeof localStorage === 'undefined') return
+  try {
+    for (const [oldKey, newKey] of LEGACY_KEY_MIGRATIONS) {
+      const oldVal = localStorage.getItem(oldKey)
+      if (oldVal !== null) {
+        if (localStorage.getItem(newKey) === null) {
+          localStorage.setItem(newKey, oldVal)
+        }
+        localStorage.removeItem(oldKey)
+      }
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+migrateLegacyBrandingKeys()
 
 export function normalizeSpecTier(specTier) {
   return specTier === 'REC' ? 'REC' : 'MIN'

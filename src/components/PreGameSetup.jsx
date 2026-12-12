@@ -48,7 +48,7 @@ export default function PreGameSetup({
     <>
       <form className="setup-rack" onSubmit={handleSubmit}>
         <header className="chassis-bar">
-          <h1 className="brand-title">HWGSR</h1>
+          <h1 className="brand-title">SPEC GUESSER</h1>
           <div className="chassis-specs">
             <span className="chassis-tag" title="Loaded GPUs" aria-label="Loaded GPUs">
               <span className="ms-icon" aria-hidden="true">developer_board</span>

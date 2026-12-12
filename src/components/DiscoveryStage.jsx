@@ -119,7 +119,7 @@ export default function DiscoveryStage({
                 <span>{roundIndex}</span>
               </>
             ) : (
-              `${roundIndex} / ${gameLength}`
+              <span>{roundIndex} / {gameLength}</span>
             )}
           </span>
           {queueSlots && (
@@ -136,7 +136,7 @@ export default function DiscoveryStage({
 
         <div className="queue-telemetry-right">
           <span
-            className="telemetry-chip"
+            className="telemetry-chip telemetry-chip--text"
             title={specTier === 'REC' ? 'Recommended Specs' : 'Minimum Specs'}
           >
             <span>{specTier}</span>

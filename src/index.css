@@ -22,9 +22,10 @@
   --border-primary: #524e61;
   --border-subtle: #3d3a4a;
 
-  /* Fonts: Alice for serif, Nunito for sans-serif, falling back to system then generic */
+  /* Fonts: Alice for serif, Nunito for sans-serif, Marmelad for big score display */
   --font-serif: 'Alice', system-ui, serif;
   --font-sans: 'Nunito', system-ui, sans-serif;
+  --font-score: 'Marmelad', system-ui, sans-serif;
 }
 
 *,

@@ -23,7 +23,11 @@ export default function SessionSummary({
         <h1 className="brand-title">RESULTS</h1>
         <div className="chassis-specs">
           <span
-            className="chassis-tag"
+            className={
+              gameLength === 'Infinite'
+                ? 'chassis-tag'
+                : 'chassis-tag chassis-tag--text'
+            }
             title={gameLength === 'Infinite' ? 'Infinite Rounds' : 'Rounds'}
           >
             {gameLength === 'Infinite' ? (
@@ -37,11 +41,15 @@ export default function SessionSummary({
                 <span>({gamesPlayed})</span>
               </>
             ) : (
-              gameLength
+              <span>{gameLength}</span>
             )}
           </span>
-          <span className="chassis-tag">{difficulty.toUpperCase()}</span>
-          <span className="chassis-tag chassis-tag--tier">{specTier}</span>
+          <span className="chassis-tag chassis-tag--text">
+            <span>{difficulty.toUpperCase()}</span>
+          </span>
+          <span className="chassis-tag chassis-tag--tier chassis-tag--text">
+            <span>{specTier}</span>
+          </span>
         </div>
       </header>
 
@@ -61,7 +69,9 @@ export default function SessionSummary({
 
       {averageOutcome?.saved && !averageOutcome?.improved && (
         <div className="benchmark-note" aria-label="Lifetime Average">
-          LIFETIME AVERAGE: {averageOutcome.newAverage.toLocaleString()}
+          <span>
+            LIFETIME AVERAGE: {averageOutcome.newAverage.toLocaleString()}
+          </span>
         </div>
       )}
 
@@ -107,7 +117,9 @@ export default function SessionSummary({
         aria-label="Play Again"
         title="Play Again"
       >
-        <span className="ms-icon" aria-hidden="true">replay</span>
+        <span className="ms-icon icon-optical-replay" aria-hidden="true">
+          replay
+        </span>
       </button>
     </form>
   )

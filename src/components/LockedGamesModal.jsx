@@ -119,7 +119,7 @@ export default function LockedGamesModal({ initialTier = 'MIN', onClose }) {
                 : 'locked-modal-tab'
             }
           >
-            MINIMUM ({tierData.MIN.length})
+            <span>MINIMUM ({tierData.MIN.length})</span>
           </button>
           <button
             type="button"
@@ -130,7 +130,7 @@ export default function LockedGamesModal({ initialTier = 'MIN', onClose }) {
                 : 'locked-modal-tab'
             }
           >
-            RECOMMENDED ({tierData.REC.length})
+            <span>RECOMMENDED ({tierData.REC.length})</span>
           </button>
         </div>
 

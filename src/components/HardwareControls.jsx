@@ -519,7 +519,7 @@ export default function HardwareControls({
           className="guess-submit-btn"
           disabled={disabled || !selectedGpu}
         >
-          GUESS
+          <span>GUESS</span>
         </button>
 
         <button

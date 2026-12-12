@@ -86,8 +86,12 @@ export default function RoundScorePanel({
       <header className="result-header-bar">
         <h1 className="result-game-title">{game.name}</h1>
         <div className="result-badges-group">
-          <span className="result-tier-tag">{specTier}</span>
-          <span className={badgeClass}>{badgeLabel}</span>
+          <span className="result-tier-tag">
+            <span>{specTier}</span>
+          </span>
+          <span className={badgeClass}>
+            <span>{badgeLabel}</span>
+          </span>
         </div>
       </header>
 

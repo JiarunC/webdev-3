@@ -198,14 +198,16 @@ export default function GpuComboBox({
                     : 'gpu-brand-tab'
                 }
               >
-                {brand.toUpperCase()}
+                <span>{brand.toUpperCase()}</span>
               </button>
             ))}
           </div>
 
           <div className="gpu-combobox-dropdown" ref={listRef} role="listbox">
             {filteredGpus.length === 0 ? (
-              <div className="gpu-combobox-empty">NO MATCH</div>
+              <div className="gpu-combobox-empty">
+                <span>NO MATCH</span>
+              </div>
             ) : (
               filteredGpus.map((gpu, idx) => {
                 const isOptionDisabled = Boolean(disabledGpuIds?.has(gpu.id))
