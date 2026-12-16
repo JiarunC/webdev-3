@@ -30,11 +30,20 @@ export default function AchievementsModal({
   unlockedIds,
   activeTheme = 'default',
   onChangeTheme,
+  themePulseSeen,
+  onAcknowledgeThemesTab,
   onClose,
 }) {
   const [activeTab, setActiveTab] = useState('achievements')
   const panelRef = useRef(null)
   const unlockedCount = unlockedIds ? unlockedIds.size : 0
+
+  const seenTabs = themePulseSeen?.tab || []
+  const seenThemes = themePulseSeen?.theme || []
+  const shouldPulseThemesTab =
+    activeTab !== 'themes' &&
+    ((unlockedCount >= 5 && !seenTabs.includes('christmas')) ||
+      (unlockedCount >= 10 && !seenTabs.includes('snow')))
 
   useEffect(() => {
     const onKeyDown = (event) => {
@@ -58,8 +67,13 @@ export default function AchievementsModal({
 
   const modalTabsRef = useDelegatedClick('[data-modal-tab]', (target) => {
     const picked = target.getAttribute('data-modal-tab')
-    if (picked === 'achievements' || picked === 'themes') {
-      setActiveTab(picked)
+    if (picked === 'achievements') {
+      setActiveTab('achievements')
+    } else if (picked === 'themes') {
+      setActiveTab('themes')
+      if (onAcknowledgeThemesTab) {
+        onAcknowledgeThemesTab()
+      }
     }
   })
 
@@ -71,6 +85,14 @@ export default function AchievementsModal({
       onChangeTheme(found.id)
     }
   })
+
+  let themesTabClass =
+    activeTab === 'themes'
+      ? 'locked-modal-tab locked-modal-tab--active'
+      : 'locked-modal-tab'
+  if (shouldPulseThemesTab) {
+    themesTabClass += ' locked-modal-tab--pulse'
+  }
 
   return (
     <div
@@ -116,11 +138,7 @@ export default function AchievementsModal({
           <button
             type="button"
             data-modal-tab="themes"
-            className={
-              activeTab === 'themes'
-                ? 'locked-modal-tab locked-modal-tab--active'
-                : 'locked-modal-tab'
-            }
+            className={themesTabClass}
           >
             <span>THEMES</span>
           </button>
@@ -166,6 +184,11 @@ export default function AchievementsModal({
             {THEME_OPTIONS.map((theme) => {
               const isUnlocked = unlockedCount >= theme.requiredAchievements
               const isActive = isUnlocked && activeTheme === theme.id
+              const shouldPulseCard =
+                isUnlocked &&
+                (theme.id === 'christmas' || theme.id === 'snow') &&
+                !seenThemes.includes(theme.id)
+
               let cardClass = 'achievement-card theme-option-card'
               if (!isUnlocked) {
                 cardClass += ' achievement-card--locked'
@@ -173,6 +196,9 @@ export default function AchievementsModal({
                 cardClass += ' achievement-card--unlocked theme-option-card--active'
               } else {
                 cardClass += ' theme-option-card--unlocked'
+              }
+              if (shouldPulseCard) {
+                cardClass += ' theme-option-card--pulse'
               }
 
               return (

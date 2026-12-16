@@ -8,6 +8,7 @@ const AVERAGES_META_KEY = 'spec_guesser_setting_runs'
 const BRAND_PICKS_KEY = 'spec_guesser_gpu_brand_picks'
 const ACHIEVEMENTS_KEY = 'spec_guesser_achievements'
 const ACTIVE_THEME_KEY = 'spec_guesser_active_theme'
+const THEME_PULSE_SEEN_KEY = 'spec_guesser_theme_pulse_seen'
 const BRAND_WINDOW_SIZE = 10
 
 const LEGACY_KEY_MIGRATIONS = [
@@ -448,6 +449,47 @@ export function saveActiveTheme(themeId) {
     // Ignore storage write errors
   }
   return valid
+}
+
+const VALID_PULSE_THEMES = new Set(['christmas', 'snow'])
+
+function sanitizePulseArray(arr) {
+  if (!Array.isArray(arr)) return []
+  return Array.from(
+    new Set(arr.filter((id) => typeof id === 'string' && VALID_PULSE_THEMES.has(id)))
+  )
+}
+
+export function getThemePulseSeen() {
+  try {
+    const raw = localStorage.getItem(THEME_PULSE_SEEN_KEY)
+    if (!raw) return { button: [], tab: [], theme: [] }
+    const parsed = JSON.parse(raw)
+    if (parsed && typeof parsed === 'object') {
+      return {
+        button: sanitizePulseArray(parsed.button),
+        tab: sanitizePulseArray(parsed.tab),
+        theme: sanitizePulseArray(parsed.theme),
+      }
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return { button: [], tab: [], theme: [] }
+}
+
+export function saveThemePulseSeen(nextSeen) {
+  const clean = {
+    button: sanitizePulseArray(nextSeen?.button),
+    tab: sanitizePulseArray(nextSeen?.tab),
+    theme: sanitizePulseArray(nextSeen?.theme),
+  }
+  try {
+    localStorage.setItem(THEME_PULSE_SEEN_KEY, JSON.stringify(clean))
+  } catch {
+    // Ignore storage write errors
+  }
+  return clean
 }
 
 export function clearAllStorage() {

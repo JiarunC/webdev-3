@@ -33,14 +33,24 @@ export default function PreGameSetup({
   unlockedAchievements,
   activeTheme,
   onChangeTheme,
+  themePulseSeen,
+  onAcknowledgeAchievementButton,
+  onAcknowledgeThemesTab,
   isBooting,
 }) {
   const [showLockedModal, setShowLockedModal] = useState(false)
   const [showAchievementsModal, setShowAchievementsModal] = useState(false)
   const storedAvg = getSavedAverageForSetting(gameLength, difficulty, specTier)
   const achievementCount = unlockedAchievements ? unlockedAchievements.size : 0
+  const seenButtons = themePulseSeen?.button || []
+  const shouldPulseAchievementsBtn =
+    (achievementCount >= 5 && !seenButtons.includes('christmas')) ||
+    (achievementCount >= 10 && !seenButtons.includes('snow'))
 
   const achievementsTagRef = useDomClick(() => {
+    if (onAcknowledgeAchievementButton) {
+      onAcknowledgeAchievementButton()
+    }
     setShowAchievementsModal(true)
   })
 
@@ -62,7 +72,11 @@ export default function PreGameSetup({
             <button
               type="button"
               ref={achievementsTagRef}
-              className="chassis-tag chassis-tag--clickable chassis-tag--achievements"
+              className={
+                shouldPulseAchievementsBtn
+                  ? 'chassis-tag chassis-tag--clickable chassis-tag--achievements chassis-tag--pulse'
+                  : 'chassis-tag chassis-tag--clickable chassis-tag--achievements'
+              }
               title="Achievements"
               aria-label="Achievements"
             >
@@ -211,6 +225,8 @@ export default function PreGameSetup({
           unlockedIds={unlockedAchievements}
           activeTheme={activeTheme}
           onChangeTheme={onChangeTheme}
+          themePulseSeen={themePulseSeen}
+          onAcknowledgeThemesTab={onAcknowledgeThemesTab}
           onClose={() => setShowAchievementsModal(false)}
         />
       )}

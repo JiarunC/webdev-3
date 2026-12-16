@@ -8,6 +8,7 @@ import HardwareControls from './components/HardwareControls.jsx'
 import PreGameSetup from './components/PreGameSetup.jsx'
 import RoundScorePanel from './components/RoundScorePanel.jsx'
 import SessionSummary from './components/SessionSummary.jsx'
+import SnowCanvas from './components/SnowCanvas.jsx'
 import { ACHIEVEMENTS, ACHIEVEMENT_BY_ID } from './data/achievements.js'
 import { loadGpuCatalog } from './data/gpuService.js'
 import { useDomClick } from './hooks/useDomClick.js'
@@ -24,12 +25,14 @@ import {
   getDominantGpuBrand,
   getLockedGameIds,
   getSavedTheme,
+  getThemePulseSeen,
   getUnlockedAchievementIds,
   prefillAllStorageForTesting,
   recordCompletedSessionScore,
   recordGpuBrandPick,
   saveActiveTheme,
   saveLockedGame,
+  saveThemePulseSeen,
   saveUnlockedAchievementIds,
   setGpuBrandAffinity,
 } from './services/storageService.js'
@@ -113,6 +116,9 @@ export default function App() {
     getUnlockedAchievementIds()
   )
   const [themePref, setThemePref] = useState(() => getSavedTheme())
+  const [themePulseSeen, setThemePulseSeen] = useState(() =>
+    getThemePulseSeen()
+  )
   const [achievementToasts, setAchievementToasts] = useState([])
 
   const usedIdsRef = useRef(new Set())
@@ -128,6 +134,7 @@ export default function App() {
   const unlockedAchievementsRef = useRef(unlockedAchievements)
   const toastSeqRef = useRef(0)
   const noGuessSkipStreakRef = useRef(0)
+  const queueShellRef = useRef(null)
 
   const unlockAchievements = useCallback((candidateIds) => {
     const ids = Array.isArray(candidateIds) ? candidateIds : [candidateIds]
@@ -147,21 +154,12 @@ export default function App() {
 
     if (newlyUnlocked.length === 0) return
 
-    const prevCount = currentSet.size
     const nextSet = saveUnlockedAchievementIds([
       ...currentSet,
       ...newlyUnlocked.map((item) => item.id),
     ])
     unlockedAchievementsRef.current = nextSet
     setUnlockedAchievements(nextSet)
-
-    if (prevCount < 10 && nextSet.size >= 10) {
-      const saved = saveActiveTheme('snow')
-      setThemePref(saved)
-    } else if (prevCount < 5 && nextSet.size >= 5) {
-      const saved = saveActiveTheme('christmas')
-      setThemePref(saved)
-    }
 
     const nextToasts = newlyUnlocked.map((item) => {
       toastSeqRef.current += 1
@@ -193,17 +191,84 @@ export default function App() {
     } else {
       document.documentElement.setAttribute('data-theme', effectiveTheme)
     }
+
+    const iconFile =
+      effectiveTheme === 'snow'
+        ? 'fan_snowy.png'
+        : effectiveTheme === 'christmas'
+          ? 'fan_mas.png'
+          : 'fan.png'
+    const baseUrl = import.meta.env.BASE_URL || './'
+    const normalizedBase = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`
+    const nextHref = `${normalizedBase}${iconFile}`
+
+    let iconLink = document.querySelector("link[rel~='icon']")
+    if (!iconLink) {
+      iconLink = document.createElement('link')
+      iconLink.rel = 'icon'
+      iconLink.type = 'image/png'
+      document.head.appendChild(iconLink)
+    }
+    if (iconLink.getAttribute('href') !== nextHref) {
+      iconLink.type = 'image/png'
+      iconLink.setAttribute('href', nextHref)
+    }
   }, [effectiveTheme])
 
   const handleChangeTheme = useCallback((nextTheme) => {
     const count = unlockedAchievementsRef.current.size
     if (nextTheme === 'snow' && count >= 10) {
       setThemePref(saveActiveTheme('snow'))
+      setThemePulseSeen((prev) =>
+        saveThemePulseSeen({
+          button: [...prev.button, 'snow'],
+          tab: [...prev.tab, 'snow'],
+          theme: [...prev.theme, 'snow'],
+        })
+      )
     } else if (nextTheme === 'christmas' && count >= 5) {
       setThemePref(saveActiveTheme('christmas'))
+      setThemePulseSeen((prev) =>
+        saveThemePulseSeen({
+          button: [...prev.button, 'christmas'],
+          tab: [...prev.tab, 'christmas'],
+          theme: [...prev.theme, 'christmas'],
+        })
+      )
     } else {
       setThemePref(saveActiveTheme('default'))
     }
+  }, [])
+
+  const handleAcknowledgeAchievementButton = useCallback(() => {
+    const count = unlockedAchievementsRef.current.size
+    const unlockedMilestones = []
+    if (count >= 5) unlockedMilestones.push('christmas')
+    if (count >= 10) unlockedMilestones.push('snow')
+    if (unlockedMilestones.length === 0) return
+
+    setThemePulseSeen((prev) =>
+      saveThemePulseSeen({
+        ...prev,
+        button: [...prev.button, ...unlockedMilestones],
+      })
+    )
+  }, [])
+
+  const handleAcknowledgeThemesTab = useCallback(() => {
+    const count = unlockedAchievementsRef.current.size
+    const unlockedMilestones = []
+    if (count >= 5) unlockedMilestones.push('christmas')
+    if (count >= 10) unlockedMilestones.push('snow')
+    if (unlockedMilestones.length === 0) return
+
+    setThemePulseSeen((prev) =>
+      saveThemePulseSeen({
+        ...prev,
+        button: [...prev.button, ...unlockedMilestones],
+        tab: [...prev.tab, ...unlockedMilestones],
+      })
+    )
   }, [])
 
   useEffect(() => {
@@ -279,6 +344,7 @@ export default function App() {
     unlockedAchievementsRef.current = emptySet
     setUnlockedAchievements(emptySet)
     setThemePref(null)
+    setThemePulseSeen({ button: [], tab: [], theme: [] })
     setAchievementToasts([])
     setDominantBrand(null)
     setAverageOutcome(null)
@@ -292,6 +358,9 @@ export default function App() {
         unlockedAchievementsRef.current = cleared
         setUnlockedAchievements(cleared)
         setThemePref(saveActiveTheme('default'))
+        setThemePulseSeen(
+          saveThemePulseSeen({ button: [], tab: [], theme: [] })
+        )
         setAchievementToasts([])
         return
       }
@@ -1174,7 +1243,10 @@ export default function App() {
         onDismissToast={handleDismissToast}
       />
 
+      {effectiveTheme === 'snow' && <SnowCanvas shellRef={queueShellRef} />}
+
       <main
+        ref={queueShellRef}
         className={
           screen === 'loading_game'
             ? 'queue-shell queue-shell--loading'
@@ -1211,6 +1283,9 @@ export default function App() {
             unlockedAchievements={unlockedAchievements}
             activeTheme={effectiveTheme}
             onChangeTheme={handleChangeTheme}
+            themePulseSeen={themePulseSeen}
+            onAcknowledgeAchievementButton={handleAcknowledgeAchievementButton}
+            onAcknowledgeThemesTab={handleAcknowledgeThemesTab}
             isBooting={isBooting}
           />
         )}

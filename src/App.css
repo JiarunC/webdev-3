@@ -99,6 +99,16 @@
   overflow-x: hidden;
 }
 
+.snow-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 0;
+  pointer-events: none;
+  display: block;
+}
+
 /* ==========================================================================
    MAIN TRANSPARENT CHASSIS OVER BACKGROUND
    ========================================================================== */
@@ -292,6 +302,43 @@
 
 .chassis-tag--achievements:hover .ms-icon {
   color: var(--on-accent);
+}
+
+.chassis-tag--achievements.chassis-tag--pulse {
+  animation: unlock-button-pulse 1.15s ease-in-out infinite;
+}
+
+.chassis-tag--achievements.chassis-tag--pulse .ms-icon {
+  animation: unlock-button-icon-pulse 1.15s ease-in-out infinite;
+}
+
+.chassis-tag--achievements.chassis-tag--pulse:hover,
+.chassis-tag--achievements.chassis-tag--pulse:hover .ms-icon {
+  animation: none;
+}
+
+@keyframes unlock-button-pulse {
+  0%,
+  100% {
+    background-color: var(--ach-tag-bg);
+    border-color: var(--accent-ochre);
+    color: var(--text-main);
+  }
+  50% {
+    background-color: var(--accent-amber);
+    border-color: var(--toast-flash);
+    color: var(--on-accent);
+  }
+}
+
+@keyframes unlock-button-icon-pulse {
+  0%,
+  100% {
+    color: var(--accent-amber);
+  }
+  50% {
+    color: var(--on-accent);
+  }
 }
 
 .module-heading {
@@ -2258,6 +2305,58 @@
 
 .theme-option-card--active .achievement-status .ms-icon {
   font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+}
+
+.locked-modal-tab--pulse {
+  animation: unlock-tab-pulse 1.15s ease-in-out infinite;
+}
+
+.theme-option-card--pulse {
+  animation: unlock-theme-card-pulse 1.2s ease-in-out infinite;
+}
+
+.theme-option-card--pulse .achievement-icon-box {
+  animation: unlock-theme-icon-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes unlock-tab-pulse {
+  0%,
+  100% {
+    background-color: var(--tab-strip-bg);
+    color: var(--accent-amber);
+    box-shadow: inset 0 0 0 1px var(--accent-ochre);
+  }
+  50% {
+    background-color: var(--accent-amber);
+    color: var(--on-accent);
+    box-shadow: inset 0 0 0 2px var(--toast-flash);
+  }
+}
+
+@keyframes unlock-theme-card-pulse {
+  0%,
+  100% {
+    background-color: var(--ach-unlocked-bg);
+    box-shadow: inset 0 0 0 1px var(--accent-ochre);
+  }
+  50% {
+    background-color: var(--sec-indigo);
+    box-shadow: inset 0 0 0 2px var(--toast-flash);
+  }
+}
+
+@keyframes unlock-theme-icon-pulse {
+  0%,
+  100% {
+    background-color: var(--recessed-bg);
+    border-color: var(--accent-ochre);
+    color: var(--accent-amber);
+  }
+  50% {
+    background-color: var(--accent-amber);
+    border-color: var(--toast-flash);
+    color: var(--on-accent);
+  }
 }
 
 .achievements-modal-body {
