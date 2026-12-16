@@ -4,7 +4,7 @@ import {
 } from '../data/gpuService.js'
 import { normalizeSpecTier } from './storageService.js'
 
-const RAWG_API_KEY = '4aad690728014c599a2ea8e0cfa8606b'
+const RAWG_API_KEY = 'd95653a1af174f10a20e89bff82ebf95'
 const RAWG_BASE = 'https://api.rawg.io/api'
 const MAX_RELEASE_DATE = '2026-05-31'
 const FETCH_TIMEOUT_MS = 8000
