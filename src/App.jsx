@@ -23,10 +23,12 @@ import {
   clearAllStorage,
   getDominantGpuBrand,
   getLockedGameIds,
+  getSavedTheme,
   getUnlockedAchievementIds,
   prefillAllStorageForTesting,
   recordCompletedSessionScore,
   recordGpuBrandPick,
+  saveActiveTheme,
   saveLockedGame,
   saveUnlockedAchievementIds,
   setGpuBrandAffinity,
@@ -110,6 +112,7 @@ export default function App() {
   const [unlockedAchievements, setUnlockedAchievements] = useState(() =>
     getUnlockedAchievementIds()
   )
+  const [themePref, setThemePref] = useState(() => getSavedTheme())
   const [achievementToasts, setAchievementToasts] = useState([])
 
   const usedIdsRef = useRef(new Set())
@@ -144,12 +147,21 @@ export default function App() {
 
     if (newlyUnlocked.length === 0) return
 
+    const prevCount = currentSet.size
     const nextSet = saveUnlockedAchievementIds([
       ...currentSet,
       ...newlyUnlocked.map((item) => item.id),
     ])
     unlockedAchievementsRef.current = nextSet
     setUnlockedAchievements(nextSet)
+
+    if (prevCount < 10 && nextSet.size >= 10) {
+      const saved = saveActiveTheme('snow')
+      setThemePref(saved)
+    } else if (prevCount < 5 && nextSet.size >= 5) {
+      const saved = saveActiveTheme('christmas')
+      setThemePref(saved)
+    }
 
     const nextToasts = newlyUnlocked.map((item) => {
       toastSeqRef.current += 1
@@ -166,6 +178,32 @@ export default function App() {
 
   const handleDismissToast = useCallback((toastId) => {
     setAchievementToasts((prev) => prev.filter((t) => t.toastId !== toastId))
+  }, [])
+
+  const effectiveTheme =
+    themePref === 'snow' && unlockedAchievements.size >= 10
+      ? 'snow'
+      : themePref === 'christmas' && unlockedAchievements.size >= 5
+        ? 'christmas'
+        : 'default'
+
+  useEffect(() => {
+    if (effectiveTheme === 'default') {
+      document.documentElement.removeAttribute('data-theme')
+    } else {
+      document.documentElement.setAttribute('data-theme', effectiveTheme)
+    }
+  }, [effectiveTheme])
+
+  const handleChangeTheme = useCallback((nextTheme) => {
+    const count = unlockedAchievementsRef.current.size
+    if (nextTheme === 'snow' && count >= 10) {
+      setThemePref(saveActiveTheme('snow'))
+    } else if (nextTheme === 'christmas' && count >= 5) {
+      setThemePref(saveActiveTheme('christmas'))
+    } else {
+      setThemePref(saveActiveTheme('default'))
+    }
   }, [])
 
   useEffect(() => {
@@ -240,6 +278,7 @@ export default function App() {
     const emptySet = new Set()
     unlockedAchievementsRef.current = emptySet
     setUnlockedAchievements(emptySet)
+    setThemePref(null)
     setAchievementToasts([])
     setDominantBrand(null)
     setAverageOutcome(null)
@@ -252,6 +291,7 @@ export default function App() {
         const cleared = saveUnlockedAchievementIds([])
         unlockedAchievementsRef.current = cleared
         setUnlockedAchievements(cleared)
+        setThemePref(saveActiveTheme('default'))
         setAchievementToasts([])
         return
       }
@@ -1169,6 +1209,8 @@ export default function App() {
             onStartQueue={handleStartQueue}
             lockedCount={lockedIds.size}
             unlockedAchievements={unlockedAchievements}
+            activeTheme={effectiveTheme}
+            onChangeTheme={handleChangeTheme}
             isBooting={isBooting}
           />
         )}

@@ -7,6 +7,7 @@ const AVERAGES_MAP_KEY = 'spec_guesser_setting_averages'
 const AVERAGES_META_KEY = 'spec_guesser_setting_runs'
 const BRAND_PICKS_KEY = 'spec_guesser_gpu_brand_picks'
 const ACHIEVEMENTS_KEY = 'spec_guesser_achievements'
+const ACTIVE_THEME_KEY = 'spec_guesser_active_theme'
 const BRAND_WINDOW_SIZE = 10
 
 const LEGACY_KEY_MIGRATIONS = [
@@ -421,6 +422,32 @@ export function saveUnlockedAchievementIds(idIterable) {
     // Ignore storage write errors
   }
   return nextSet
+}
+
+export function getSavedTheme() {
+  try {
+    const raw = localStorage.getItem(ACTIVE_THEME_KEY)
+    if (raw === 'default' || raw === 'christmas' || raw === 'snow') {
+      return raw
+    }
+    if (raw === 'winter') {
+      return 'snow'
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return null
+}
+
+export function saveActiveTheme(themeId) {
+  const valid =
+    themeId === 'christmas' || themeId === 'snow' ? themeId : 'default'
+  try {
+    localStorage.setItem(ACTIVE_THEME_KEY, valid)
+  } catch {
+    // Ignore storage write errors
+  }
+  return valid
 }
 
 export function clearAllStorage() {

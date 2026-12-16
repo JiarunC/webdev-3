@@ -31,6 +31,8 @@ export default function PreGameSetup({
   onStartQueue,
   lockedCount,
   unlockedAchievements,
+  activeTheme,
+  onChangeTheme,
   isBooting,
 }) {
   const [showLockedModal, setShowLockedModal] = useState(false)
@@ -207,6 +209,8 @@ export default function PreGameSetup({
       {showAchievementsModal && (
         <AchievementsModal
           unlockedIds={unlockedAchievements}
+          activeTheme={activeTheme}
+          onChangeTheme={onChangeTheme}
           onClose={() => setShowAchievementsModal(false)}
         />
       )}

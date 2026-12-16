@@ -4,6 +4,8 @@
   --text-main: ivory;
   --text-muted: #b3aeb8;
   --text-dim: #797482;
+  --text-disabled: #635f6b;
+  --on-accent: #1c191d;
 
   /* Muted matte yellow/orange accents */
   --accent-amber: #fc9928;
@@ -18,14 +20,191 @@
   --sec-deep: rgba(31, 33, 42, 0.92);
   --dropdown-solid: #262936;
 
-  /* Crisp brutalist seam lines */
+  /* Crisp brutalist seam lines & loading pulse */
   --border-primary: #524e61;
   --border-subtle: #3d3a4a;
+  --loading-pulse-border: #6f5685;
+
+  /* Component & hardware well surfaces */
+  --scrollbar-thumb: #3f3c4c;
+  --ach-tag-bg: #38291f;
+  --pip-idle-bg: #2f2c38;
+  --recessed-bg: #1b1c24;
+  --recessed-alt-bg: #201e26;
+  --recessed-hover-bg: #2e2c3b;
+  --phase-lit-bg: #9e6322;
+  --viewport-well-bg: #1b191d;
+  --input-bg: #1c1e27;
+  --tab-strip-bg: #1d202b;
+  --option-hover-bg: #363447;
+  --option-selected-bg: #3f3847;
+  --track-bg: #191a22;
+  --track-disabled: #383444;
+  --thumb-border: #1b191d;
+  --console-input-bg: #16171f;
+  --backdrop-overlay: rgba(18, 16, 20, 0.8);
+  --console-backdrop: rgba(16, 15, 18, 0.72);
+
+  /* Guess feedback & score ledger */
+  --correct-bg: #2c3846;
+  --correct-border: #fc9928;
+  --correct-input-bg: #232d3a;
+  --wrong-bg: #362832;
+  --wrong-border: #b5654d;
+  --wrong-fg: #df7b5c;
+  --neg-fg: #d68567;
+
+  /* Achievements modal & toast notification */
+  --ach-unlocked-bg: #282534;
+  --ach-locked-bg: #181a22;
+  --ach-icon-locked-bg: #14161d;
+  --ach-icon-unlocked-bg: #3a2a1e;
+  --toast-bg: #271f2e;
+  --toast-accent: #ffae34;
+  --toast-title: #ffbf52;
+  --toast-flash: #fff2cf;
+  --toast-badge-fg: #19141d;
 
   /* Fonts: Alice for serif, Nunito for sans-serif, Marmelad for big score display */
   --font-serif: 'Alice', system-ui, serif;
   --font-sans: 'Nunito', system-ui, sans-serif;
   --font-score: 'Marmelad', system-ui, sans-serif;
+}
+
+:root[data-theme='christmas'] {
+  --bg-main: #19231d;
+  --heading-color: #e05851;
+  --text-main: #f6f3e8;
+  --text-muted: #adbdb2;
+  --text-dim: #6f8376;
+  --text-disabled: #55685c;
+  --on-accent: #181c18;
+
+  /* Muted holiday antique brass/gold & holly berry accents */
+  --accent-amber: #dfb45a;
+  --accent-ochre: #b78d3c;
+  --accent-gold: #db5f58;
+
+  /* Matte deep pine, spruce, wintergreen, and active cranberry surfaces */
+  --panel-trans: rgba(25, 36, 29, 0.9);
+  --sec-plum: rgba(35, 53, 42, 0.92);
+  --sec-slate: rgba(27, 41, 33, 0.92);
+  --sec-indigo: rgba(78, 34, 37, 0.94);
+  --sec-deep: rgba(19, 29, 23, 0.94);
+  --dropdown-solid: #1b2921;
+
+  /* Evergreen seam lines & holly-crimson loading border pulse */
+  --border-primary: #45614e;
+  --border-subtle: #2e4436;
+  --loading-pulse-border: #c44f49;
+
+  /* Component & hardware well surfaces */
+  --scrollbar-thumb: #3b5443;
+  --ach-tag-bg: #452224;
+  --pip-idle-bg: #24362b;
+  --recessed-bg: #142018;
+  --recessed-alt-bg: #18251d;
+  --recessed-hover-bg: #263a2d;
+  --phase-lit-bg: #9c3d38;
+  --viewport-well-bg: #111a14;
+  --input-bg: #15221a;
+  --tab-strip-bg: #16231b;
+  --option-hover-bg: #273c2f;
+  --option-selected-bg: #472527;
+  --track-bg: #131e17;
+  --track-disabled: #293b30;
+  --thumb-border: #141d17;
+  --console-input-bg: #121c16;
+  --backdrop-overlay: rgba(12, 19, 15, 0.82);
+  --console-backdrop: rgba(11, 17, 13, 0.74);
+
+  /* Guess feedback & score ledger */
+  --correct-bg: #203a2b;
+  --correct-border: #68b07a;
+  --correct-input-bg: #193022;
+  --wrong-bg: #3d2123;
+  --wrong-border: #b8524e;
+  --wrong-fg: #e26d67;
+  --neg-fg: #de736c;
+
+  /* Achievements modal & toast notification */
+  --ach-unlocked-bg: #24362b;
+  --ach-locked-bg: #141f18;
+  --ach-icon-locked-bg: #101913;
+  --ach-icon-unlocked-bg: #472325;
+  --toast-bg: #203026;
+  --toast-accent: #e8be63;
+  --toast-title: #f2cb74;
+  --toast-flash: #fff3d1;
+  --toast-badge-fg: #181c18;
+}
+
+:root[data-theme='snow'] {
+  --bg-main: #080c13;
+  --heading-color: #8fe6ca;
+  --text-main: #b8d9e8;
+  --text-muted: #759db4;
+  --text-dim: #46657b;
+  --text-disabled: #364f61;
+  --on-accent: #061119;
+
+  /* Midpoint ethereal light ice-blue & seafoam-mint accents (no white) */
+  --accent-amber: #82d0eb;
+  --accent-ochre: #63b9cb;
+  --accent-gold: #8ee3c9;
+
+  /* Very dark polar-night surfaces so snow pops cleanly */
+  --panel-trans: rgba(9, 15, 24, 0.87);
+  --sec-plum: rgba(13, 26, 35, 0.89);
+  --sec-slate: rgba(11, 20, 31, 0.91);
+  --sec-indigo: rgba(17, 43, 54, 0.92);
+  --sec-deep: rgba(7, 13, 21, 0.94);
+  --dropdown-solid: #0c1723;
+
+  /* Crystalline blue-green seam lines & soft mint loading pulse */
+  --border-primary: #295368;
+  --border-subtle: #193341;
+  --loading-pulse-border: #8fe6ca;
+
+  /* Component & hardware well surfaces */
+  --scrollbar-thumb: #284f62;
+  --ach-tag-bg: #102834;
+  --pip-idle-bg: #122533;
+  --recessed-bg: #0a131e;
+  --recessed-alt-bg: #0d1825;
+  --recessed-hover-bg: #152e3d;
+  --phase-lit-bg: #2a6e6a;
+  --viewport-well-bg: #060a10;
+  --input-bg: #09121d;
+  --tab-strip-bg: #0a1420;
+  --option-hover-bg: #142e3d;
+  --option-selected-bg: #173947;
+  --track-bg: #08101a;
+  --track-disabled: #152836;
+  --thumb-border: #07111a;
+  --console-input-bg: #08111b;
+  --backdrop-overlay: rgba(4, 8, 14, 0.84);
+  --console-backdrop: rgba(4, 8, 13, 0.76);
+
+  /* Guess feedback & score ledger */
+  --correct-bg: #0f2f2b;
+  --correct-border: #7fe0bc;
+  --correct-input-bg: #0b2420;
+  --wrong-bg: #291627;
+  --wrong-border: #b86898;
+  --wrong-fg: #d582b4;
+  --neg-fg: #ce7fac;
+
+  /* Achievements modal & toast notification */
+  --ach-unlocked-bg: #0f2331;
+  --ach-locked-bg: #09111b;
+  --ach-icon-locked-bg: #070e16;
+  --ach-icon-unlocked-bg: #12323d;
+  --toast-bg: #0d1c29;
+  --toast-accent: #8fe6ca;
+  --toast-title: #89d4ef;
+  --toast-flash: #b0f1df;
+  --toast-badge-fg: #061217;
 }
 
 *,

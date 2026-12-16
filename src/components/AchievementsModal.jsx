@@ -1,8 +1,38 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ACHIEVEMENTS } from '../data/achievements.js'
-import { useDomClick } from '../hooks/useDomClick.js'
+import { useDelegatedClick, useDomClick } from '../hooks/useDomClick.js'
 
-export default function AchievementsModal({ unlockedIds, onClose }) {
+const THEME_OPTIONS = [
+  {
+    id: 'default',
+    title: 'Default',
+    description: 'The default theme',
+    requiredAchievements: 0,
+    icon: 'tune',
+  },
+  {
+    id: 'christmas',
+    title: 'Christmas',
+    description: 'Unlock by getting 5 achievements',
+    requiredAchievements: 5,
+    icon: 'park',
+  },
+  {
+    id: 'snow',
+    title: 'Snow',
+    description: 'Unlock by getting 10 achievements',
+    requiredAchievements: 10,
+    icon: 'ac_unit',
+  },
+]
+
+export default function AchievementsModal({
+  unlockedIds,
+  activeTheme = 'default',
+  onChangeTheme,
+  onClose,
+}) {
+  const [activeTab, setActiveTab] = useState('achievements')
   const panelRef = useRef(null)
   const unlockedCount = unlockedIds ? unlockedIds.size : 0
 
@@ -26,18 +56,36 @@ export default function AchievementsModal({ unlockedIds, onClose }) {
     onClose()
   })
 
+  const modalTabsRef = useDelegatedClick('[data-modal-tab]', (target) => {
+    const picked = target.getAttribute('data-modal-tab')
+    if (picked === 'achievements' || picked === 'themes') {
+      setActiveTab(picked)
+    }
+  })
+
+  const themeListRef = useDelegatedClick('[data-theme-option]', (target) => {
+    const picked = target.getAttribute('data-theme-option')
+    if (!picked || !onChangeTheme) return
+    const found = THEME_OPTIONS.find((item) => item.id === picked)
+    if (found && unlockedCount >= found.requiredAchievements) {
+      onChangeTheme(found.id)
+    }
+  })
+
   return (
     <div
       className="modal-backdrop"
       ref={backdropRef}
       role="dialog"
       aria-modal="true"
-      aria-label="Achievements"
+      aria-label="Achievements and Themes"
     >
       <div className="locked-modal-panel achievements-modal-panel" ref={panelRef}>
         <header className="locked-modal-header">
           <h2 className="module-heading">
-            ACHIEVEMENTS ({unlockedCount} / {ACHIEVEMENTS.length})
+            {activeTab === 'themes'
+              ? 'THEMES'
+              : `ACHIEVEMENTS (${unlockedCount} / ${ACHIEVEMENTS.length})`}
           </h2>
           <button
             type="button"
@@ -52,40 +100,122 @@ export default function AchievementsModal({ unlockedIds, onClose }) {
           </button>
         </header>
 
-        <div className="achievements-modal-body">
-          {ACHIEVEMENTS.map((ach) => {
-            const isUnlocked = Boolean(unlockedIds && unlockedIds.has(ach.id))
-            return (
-              <div
-                key={ach.id}
-                className={
-                  isUnlocked
-                    ? 'achievement-card achievement-card--unlocked'
-                    : 'achievement-card achievement-card--locked'
-                }
-              >
-                <div className="achievement-icon-box" aria-hidden="true">
-                  <span className="ms-icon">{ach.icon}</span>
-                </div>
+        <div className="locked-modal-tabs" ref={modalTabsRef}>
+          <button
+            type="button"
+            data-modal-tab="achievements"
+            className={
+              activeTab === 'achievements'
+                ? 'locked-modal-tab locked-modal-tab--active'
+                : 'locked-modal-tab'
+            }
+          >
+            <span>ACHIEVEMENTS</span>
+          </button>
 
-                <div className="achievement-copy">
-                  <h3 className="achievement-title">{ach.title}</h3>
-                  <p className="achievement-desc">{ach.description}</p>
-                </div>
-
-                <div
-                  className="achievement-status"
-                  aria-label={isUnlocked ? 'Unlocked' : 'Locked'}
-                  title={isUnlocked ? 'Unlocked' : 'Locked'}
-                >
-                  <span className="ms-icon" aria-hidden="true">
-                    {isUnlocked ? 'check' : 'lock'}
-                  </span>
-                </div>
-              </div>
-            )
-          })}
+          <button
+            type="button"
+            data-modal-tab="themes"
+            className={
+              activeTab === 'themes'
+                ? 'locked-modal-tab locked-modal-tab--active'
+                : 'locked-modal-tab'
+            }
+          >
+            <span>THEMES</span>
+          </button>
         </div>
+
+        {activeTab === 'achievements' ? (
+          <div className="achievements-modal-body">
+            {ACHIEVEMENTS.map((ach) => {
+              const isUnlocked = Boolean(unlockedIds && unlockedIds.has(ach.id))
+              return (
+                <div
+                  key={ach.id}
+                  className={
+                    isUnlocked
+                      ? 'achievement-card achievement-card--unlocked'
+                      : 'achievement-card achievement-card--locked'
+                  }
+                >
+                  <div className="achievement-icon-box" aria-hidden="true">
+                    <span className="ms-icon">{ach.icon}</span>
+                  </div>
+
+                  <div className="achievement-copy">
+                    <h3 className="achievement-title">{ach.title}</h3>
+                    <p className="achievement-desc">{ach.description}</p>
+                  </div>
+
+                  <div
+                    className="achievement-status"
+                    aria-label={isUnlocked ? 'Unlocked' : 'Locked'}
+                    title={isUnlocked ? 'Unlocked' : 'Locked'}
+                  >
+                    <span className="ms-icon" aria-hidden="true">
+                      {isUnlocked ? 'check' : 'lock'}
+                    </span>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        ) : (
+          <div className="achievements-modal-body" ref={themeListRef}>
+            {THEME_OPTIONS.map((theme) => {
+              const isUnlocked = unlockedCount >= theme.requiredAchievements
+              const isActive = isUnlocked && activeTheme === theme.id
+              let cardClass = 'achievement-card theme-option-card'
+              if (!isUnlocked) {
+                cardClass += ' achievement-card--locked'
+              } else if (isActive) {
+                cardClass += ' achievement-card--unlocked theme-option-card--active'
+              } else {
+                cardClass += ' theme-option-card--unlocked'
+              }
+
+              return (
+                <button
+                  key={theme.id}
+                  type="button"
+                  data-theme-option={theme.id}
+                  disabled={!isUnlocked}
+                  aria-pressed={isActive}
+                  className={cardClass}
+                >
+                  <div className="achievement-icon-box" aria-hidden="true">
+                    <span className="ms-icon">{theme.icon}</span>
+                  </div>
+
+                  <div className="achievement-copy">
+                    <h3 className="achievement-title">{theme.title}</h3>
+                    <p className="achievement-desc">{theme.description}</p>
+                  </div>
+
+                  <div
+                    className="achievement-status"
+                    aria-label={
+                      !isUnlocked
+                        ? 'Locked'
+                        : isActive
+                          ? 'Active'
+                          : 'Unlocked'
+                    }
+                  >
+                    <span className="ms-icon" aria-hidden="true">
+                      {!isUnlocked
+                        ? 'lock'
+                        : isActive
+                          ? 'check_box'
+                          : 'check_box_outline_blank'}
+                    </span>
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+        )}
       </div>
     </div>
   )
