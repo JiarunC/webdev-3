@@ -2438,6 +2438,8 @@
 
 .achievement-title {
   font-family: var(--font-serif);
+  font-weight: 400;
+  letter-spacing: 0.02em;
   font-size: 16px;
   line-height: 1.2;
   color: var(--text-muted);

@@ -210,16 +210,16 @@ export default function AchievementsModal({
                   aria-pressed={isActive}
                   className={cardClass}
                 >
-                  <div className="achievement-icon-box" aria-hidden="true">
+                  <span className="achievement-icon-box" aria-hidden="true">
                     <span className="ms-icon">{theme.icon}</span>
-                  </div>
+                  </span>
 
-                  <div className="achievement-copy">
-                    <h3 className="achievement-title">{theme.title}</h3>
-                    <p className="achievement-desc">{theme.description}</p>
-                  </div>
+                  <span className="achievement-copy">
+                    <span className="achievement-title">{theme.title}</span>
+                    <span className="achievement-desc">{theme.description}</span>
+                  </span>
 
-                  <div
+                  <span
                     className="achievement-status"
                     aria-label={
                       !isUnlocked
@@ -236,7 +236,7 @@ export default function AchievementsModal({
                           ? 'check_box'
                           : 'check_box_outline_blank'}
                     </span>
-                  </div>
+                  </span>
                 </button>
               )
             })}

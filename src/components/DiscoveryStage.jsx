@@ -242,9 +242,9 @@ export default function DiscoveryStage({
                   {unlocked ? (
                     <img src={shotUrl} alt="" className="film-thumb" />
                   ) : (
-                    <div className="film-locked-fill">
+                    <span className="film-locked-fill">
                       <span className="ms-icon" aria-hidden="true">lock</span>
-                    </div>
+                    </span>
                   )}
                   <span className="film-icon-bar">
                     <span className="ms-icon" aria-hidden="true">image</span>
@@ -273,9 +273,9 @@ export default function DiscoveryStage({
                   {unlocked ? (
                     <img src={movie.preview} alt="" className="film-thumb" />
                   ) : (
-                    <div className="film-locked-fill">
+                    <span className="film-locked-fill">
                       <span className="ms-icon" aria-hidden="true">lock</span>
-                    </div>
+                    </span>
                   )}
                   <span className="film-icon-bar">
                     <span className="ms-icon" aria-hidden="true">movie</span>

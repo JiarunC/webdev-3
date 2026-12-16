@@ -204,9 +204,14 @@ export default function GpuComboBox({
             ))}
           </div>
 
-          <div className="gpu-combobox-dropdown" ref={listRef} role="listbox">
+          <div
+            className="gpu-combobox-dropdown"
+            ref={listRef}
+            role={filteredGpus.length > 0 ? 'listbox' : undefined}
+            aria-label={filteredGpus.length > 0 ? 'GPU options' : undefined}
+          >
             {filteredGpus.length === 0 ? (
-              <div className="gpu-combobox-empty">
+              <div className="gpu-combobox-empty" role="status">
                 <span>NO MATCH</span>
               </div>
             ) : (
@@ -228,6 +233,8 @@ export default function GpuComboBox({
                   <button
                     key={gpu.id}
                     type="button"
+                    role="option"
+                    aria-selected={isSelected}
                     data-gpu-id={gpu.id}
                     className={itemClass}
                     disabled={isOptionDisabled}
