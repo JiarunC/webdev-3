@@ -20,13 +20,14 @@ export default function RoundScorePanel({
 
   useEffect(() => {
     if (!infoPinned) return undefined
-    const handleOutsideMouseDown = (event) => {
+    const handleOutsidePointerDown = (event) => {
       if (infoWrapRef.current && !infoWrapRef.current.contains(event.target)) {
         setInfoPinned(false)
       }
     }
-    document.addEventListener('mousedown', handleOutsideMouseDown)
-    return () => document.removeEventListener('mousedown', handleOutsideMouseDown)
+    document.addEventListener('pointerdown', handleOutsidePointerDown)
+    return () =>
+      document.removeEventListener('pointerdown', handleOutsidePointerDown)
   }, [infoPinned])
 
   const infoBtnRef = useDomClick(() => {

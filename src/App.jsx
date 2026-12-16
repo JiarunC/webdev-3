@@ -730,8 +730,7 @@ export default function App() {
       0
     )
     const isHighestGpu =
-      submittedGpu.id === gpuCatalog[0]?.id ||
-      (maxCatalogPerf > 0 && submittedGpu.relativePerformance >= maxCatalogPerf)
+      maxCatalogPerf > 0 && submittedGpu.relativePerformance >= maxCatalogPerf
     if (
       isHighestGpu &&
       effectiveRam === INITIAL_RAM_BOUNDS.max &&
@@ -749,10 +748,9 @@ export default function App() {
       peekedPhaseAfterGuess: null,
     })
 
-    // Track brand preference for chassis border trace tinting.
+    // Track brand preference for next round's chassis border trace tinting.
     if (fieldStatus.gpu !== 'correct') {
-      const updatedDominant = recordGpuBrandPick(submittedGpu.manufacturer)
-      setDominantBrand(updatedDominant)
+      recordGpuBrandPick(submittedGpu.manufacturer)
     }
 
     const wasRamLocked = fieldStatus.memory === 'correct'

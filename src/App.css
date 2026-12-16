@@ -90,6 +90,7 @@
 .app-viewport {
   position: relative;
   min-height: 100vh;
+  min-height: 100dvh;
   width: 100%;
   background-color: var(--bg-main);
   display: flex;
@@ -102,8 +103,8 @@
 .snow-canvas {
   position: fixed;
   inset: 0;
-  width: 100vw;
-  height: 100vh;
+  width: 100%;
+  height: 100%;
   z-index: 0;
   pointer-events: none;
   display: block;
@@ -294,14 +295,31 @@
   font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 20;
 }
 
-.chassis-tag--achievements:hover {
+.chassis-tag--achievements:active {
   background-color: var(--accent-amber);
   border-color: var(--accent-amber);
   color: var(--on-accent);
 }
 
-.chassis-tag--achievements:hover .ms-icon {
+.chassis-tag--achievements:active .ms-icon {
   color: var(--on-accent);
+}
+
+@media (hover: hover) {
+  .chassis-tag--achievements:hover {
+    background-color: var(--accent-amber);
+    border-color: var(--accent-amber);
+    color: var(--on-accent);
+  }
+
+  .chassis-tag--achievements:hover .ms-icon {
+    color: var(--on-accent);
+  }
+
+  .chassis-tag--achievements.chassis-tag--pulse:hover,
+  .chassis-tag--achievements.chassis-tag--pulse:hover .ms-icon {
+    animation: none;
+  }
 }
 
 .chassis-tag--achievements.chassis-tag--pulse {
@@ -310,11 +328,6 @@
 
 .chassis-tag--achievements.chassis-tag--pulse .ms-icon {
   animation: unlock-button-icon-pulse 1.15s ease-in-out infinite;
-}
-
-.chassis-tag--achievements.chassis-tag--pulse:hover,
-.chassis-tag--achievements.chassis-tag--pulse:hover .ms-icon {
-  animation: none;
 }
 
 @keyframes unlock-button-pulse {
@@ -2149,6 +2162,7 @@
   width: 100%;
   max-width: 520px;
   max-height: 76vh;
+  max-height: 82dvh;
   background-color: var(--sec-deep);
   border: 2px solid var(--border-primary);
   display: flex;
@@ -2257,6 +2271,7 @@
 .achievements-modal-panel {
   max-width: 560px;
   max-height: 80vh;
+  max-height: 84dvh;
 }
 
 .theme-option-card {
@@ -2696,6 +2711,10 @@
     grid-template-columns: 1fr 1fr;
   }
 
+  .guess-submit-btn {
+    grid-column: 1 / -1;
+  }
+
   .snark-readout-box {
     grid-column: 1 / -1;
   }
@@ -2706,6 +2725,104 @@
 }
 
 @media (max-width: 720px) {
+  /* Prevent iOS Safari automatic zoom on < 16px input focus */
+  .gpu-combobox-input,
+  .hardware-num-input,
+  .dev-console-input {
+    font-size: 16px;
+  }
+
+  .gpu-combobox-input,
+  .gpu-combobox-toggle {
+    height: 40px;
+  }
+
+  .gpu-combobox-toggle {
+    width: 40px;
+  }
+
+  .gpu-brand-tab {
+    height: 34px;
+  }
+
+  .gpu-combobox-dropdown {
+    max-height: 180px;
+  }
+
+  .gpu-combobox-option {
+    min-height: 38px;
+    padding: 8px 10px;
+  }
+
+  .phase-bars {
+    height: 26px;
+  }
+
+  .fader-slider-wrap,
+  .hardware-slider {
+    height: 34px;
+  }
+
+  .hardware-slider {
+    touch-action: pan-y;
+  }
+
+  .hardware-slider::-webkit-slider-thumb {
+    width: 18px;
+    height: 28px;
+  }
+
+  .hardware-slider::-moz-range-thumb {
+    width: 18px;
+    height: 28px;
+  }
+
+  .num-stepper-box {
+    grid-template-columns: 1fr 28px;
+    height: 40px;
+  }
+
+  .snark-readout-box:empty {
+    display: none;
+  }
+
+  .comp-row {
+    grid-template-columns: 0.65fr 1.2fr 1.2fr 0.55fr;
+    gap: 6px;
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+
+  .comp-guess,
+  .comp-actual {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .gpu-info-btn {
+    width: 26px;
+    height: 26px;
+  }
+
+  .gpu-info-popover {
+    left: auto;
+    right: -24px;
+    transform: none;
+    width: min(232px, 74vw);
+  }
+
+  .history-row {
+    grid-template-columns: 24px minmax(0, 1fr) auto auto;
+    gap: 8px;
+    padding: 8px 10px;
+    font-size: 12.5px;
+  }
+
+  .history-title {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
   .achievement-toast-stack {
     top: 12px;
     right: 12px;
@@ -2730,10 +2847,125 @@
   .achievement-toast-title {
     font-size: 15px;
   }
+
+  .chassis-bar,
+  .result-header-bar {
+    padding: 14px;
+    gap: 12px;
+  }
 }
 
 @media (max-width: 520px) {
+  .app-viewport {
+    padding: 10px 8px;
+  }
+
+  .queue-shell {
+    padding: 10px;
+  }
+
+  .brand-title {
+    font-size: 20px;
+    letter-spacing: 0.06em;
+  }
+
+  .game-title,
+  .result-game-title {
+    font-size: 20px;
+  }
+
+  .chassis-specs {
+    gap: 8px;
+  }
+
+  .telemetry-chip {
+    height: 32px;
+  }
+
+  .abort-btn {
+    width: 32px;
+    height: 32px;
+  }
+
+  .setup-module {
+    padding: 14px;
+  }
+
+  .switch-bank {
+    gap: 8px;
+  }
+
+  .rack-switch {
+    height: 50px;
+    padding: 0 6px;
+  }
+
+  .switch-main {
+    font-size: 13px;
+    letter-spacing: 0.05em;
+    text-indent: 0.05em;
+  }
+
+  .queue-pip-strip {
+    display: none;
+  }
+
+  .phase-timer-box {
+    min-width: 86px;
+    padding: 0 8px;
+  }
+
   .media-filmstrip {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .big-score-box {
+    height: 62px;
+    padding: 0 14px;
+  }
+
+  .big-score-label {
+    font-size: 18px;
+  }
+
+  .big-score-num {
+    font-size: 26px;
+  }
+
+  .ledger-cell {
+    padding: 0 10px;
+  }
+
+  .modal-backdrop {
+    padding: 10px;
+  }
+
+  .locked-modal-header {
+    padding: 8px 12px;
+  }
+
+  .achievement-card {
+    grid-template-columns: 36px 1fr 24px;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+
+  .achievement-icon-box {
+    width: 36px;
+    height: 36px;
+  }
+
+  .achievement-title {
+    font-size: 15px;
+  }
+
+  .achievement-desc {
+    font-size: 12.5px;
+  }
+
+  .debug-sidebar {
+    top: 8px;
+    right: 8px;
+    width: min(220px, calc(100vw - 16px));
   }
 }

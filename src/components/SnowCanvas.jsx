@@ -110,8 +110,8 @@ export default function SnowCanvas({ shellRef }) {
     const ctx = canvas.getContext('2d')
     if (!ctx) return undefined
 
-    let viewportW = window.innerWidth
-    let viewportH = window.innerHeight
+    let viewportW = canvas.clientWidth || window.innerWidth
+    let viewportH = canvas.clientHeight || window.innerHeight
     let dpr = Math.min(window.devicePixelRatio || 1, 2)
 
     let groundCols = Math.max(1, Math.ceil(viewportW / COL_WIDTH))
@@ -121,8 +121,8 @@ export default function SnowCanvas({ shellRef }) {
     let roofHeights = new Float32Array(0)
 
     const syncCanvasSize = () => {
-      viewportW = window.innerWidth
-      viewportH = window.innerHeight
+      viewportW = canvas.clientWidth || window.innerWidth
+      viewportH = canvas.clientHeight || window.innerHeight
       dpr = Math.min(window.devicePixelRatio || 1, 2)
 
       canvas.width = Math.floor(viewportW * dpr)
@@ -139,7 +139,7 @@ export default function SnowCanvas({ shellRef }) {
 
     const targetFlakeCount = Math.min(
       180,
-      Math.max(95, Math.round(viewportW * 0.115))
+      Math.max(55, Math.round(viewportW * 0.115))
     )
     const flakes = Array.from({ length: targetFlakeCount }, () =>
       createFlake(viewportW, viewportH, true)
@@ -341,10 +341,17 @@ export default function SnowCanvas({ shellRef }) {
 
     rafId = window.requestAnimationFrame(renderFrame)
     window.addEventListener('resize', syncCanvasSize)
+    const vv = window.visualViewport
+    if (vv) {
+      vv.addEventListener('resize', syncCanvasSize)
+    }
 
     return () => {
       window.cancelAnimationFrame(rafId)
       window.removeEventListener('resize', syncCanvasSize)
+      if (vv) {
+        vv.removeEventListener('resize', syncCanvasSize)
+      }
     }
   }, [shellRef])
 

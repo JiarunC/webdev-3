@@ -230,6 +230,7 @@ body {
 
 #root {
   min-height: 100vh;
+  min-height: 100dvh;
   width: 100%;
 }
 
@@ -245,6 +246,13 @@ h3 {
 
 p {
   margin: 0;
+}
+
+button,
+input,
+select,
+label {
+  -webkit-tap-highlight-color: transparent;
 }
 
 button,

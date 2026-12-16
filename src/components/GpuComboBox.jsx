@@ -18,13 +18,14 @@ export default function GpuComboBox({
   const wrapperRef = useRef(null)
 
   useEffect(() => {
-    const handleOutsideMouseDown = (event) => {
+    const handleOutsidePointerDown = (event) => {
       if (wrapperRef.current && !wrapperRef.current.contains(event.target)) {
         setIsOpen(false)
       }
     }
-    document.addEventListener('mousedown', handleOutsideMouseDown)
-    return () => document.removeEventListener('mousedown', handleOutsideMouseDown)
+    document.addEventListener('pointerdown', handleOutsidePointerDown)
+    return () =>
+      document.removeEventListener('pointerdown', handleOutsidePointerDown)
   }, [])
 
   const dropdownOpen = isOpen && !disabled

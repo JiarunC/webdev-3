@@ -345,6 +345,7 @@ export default function HardwareControls({
               <input
                 id="ram-number-input"
                 type="number"
+                inputMode="numeric"
                 className="hardware-num-input"
                 min={ramMin}
                 max={ramMax}
@@ -473,6 +474,7 @@ export default function HardwareControls({
               <input
                 id="storage-number-input"
                 type="number"
+                inputMode="numeric"
                 className="hardware-num-input"
                 min={diskMin}
                 max={diskMax}
