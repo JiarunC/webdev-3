@@ -1,9 +1,12 @@
+import { ACHIEVEMENT_BY_ID } from '../data/achievements.js'
+
 const LOCKED_GAMES_MIN_KEY = 'spec_guesser_locked_games_p1_p2'
 const LOCKED_GAMES_REC_KEY = 'spec_guesser_locked_games_p1_p2_rec'
 const LOCKED_GAMES_META_KEY = 'spec_guesser_locked_games_details'
 const AVERAGES_MAP_KEY = 'spec_guesser_setting_averages'
 const AVERAGES_META_KEY = 'spec_guesser_setting_runs'
 const BRAND_PICKS_KEY = 'spec_guesser_gpu_brand_picks'
+const ACHIEVEMENTS_KEY = 'spec_guesser_achievements'
 const BRAND_WINDOW_SIZE = 10
 
 const LEGACY_KEY_MIGRATIONS = [
@@ -89,6 +92,25 @@ export function recordGpuBrandPick(manufacturer) {
     // Ignore storage quota errors
   }
   return computeDominantBrand(updated)
+}
+
+export function setGpuBrandAffinity(colorCode) {
+  const normalized = String(colorCode || '').trim().toLowerCase()
+  const brandByColor = {
+    r: 'AMD',
+    g: 'NVIDIA',
+    b: 'Intel',
+  }
+  const brand = brandByColor[normalized]
+  if (!brand) return getDominantGpuBrand()
+
+  const filled = Array(BRAND_WINDOW_SIZE).fill(brand)
+  try {
+    localStorage.setItem(BRAND_PICKS_KEY, JSON.stringify(filled))
+  } catch {
+    // Ignore storage quota errors
+  }
+  return computeDominantBrand(filled)
 }
 
 function getLengthStoragePrefix(gameLength) {
@@ -361,16 +383,50 @@ export function prefillAllStorageForTesting() {
     }
   }
 
-  const prefillBrandPicks = Array(BRAND_WINDOW_SIZE).fill('NVIDIA')
-
   try {
     localStorage.setItem(LOCKED_GAMES_MIN_KEY, JSON.stringify(minIds))
     localStorage.setItem(LOCKED_GAMES_REC_KEY, JSON.stringify(recIds))
     localStorage.setItem(LOCKED_GAMES_META_KEY, JSON.stringify(metaMap))
     localStorage.setItem(AVERAGES_MAP_KEY, JSON.stringify(terribleAverages))
     localStorage.setItem(AVERAGES_META_KEY, JSON.stringify(runsMap))
-    localStorage.setItem(BRAND_PICKS_KEY, JSON.stringify(prefillBrandPicks))
   } catch {
     // Ignore storage quota errors
+  }
+}
+
+export function getUnlockedAchievementIds() {
+  try {
+    const raw = localStorage.getItem(ACHIEVEMENTS_KEY)
+    if (!raw) return new Set()
+    const parsed = JSON.parse(raw)
+    if (Array.isArray(parsed)) {
+      return new Set(
+        parsed.filter((id) => typeof id === 'string' && ACHIEVEMENT_BY_ID.has(id))
+      )
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return new Set()
+}
+
+export function saveUnlockedAchievementIds(idIterable) {
+  const validIds = Array.from(idIterable || []).filter(
+    (id) => typeof id === 'string' && ACHIEVEMENT_BY_ID.has(id)
+  )
+  const nextSet = new Set(validIds)
+  try {
+    localStorage.setItem(ACHIEVEMENTS_KEY, JSON.stringify(Array.from(nextSet)))
+  } catch {
+    // Ignore storage write errors
+  }
+  return nextSet
+}
+
+export function clearAllStorage() {
+  try {
+    localStorage.clear()
+  } catch {
+    // Ignore storage clear errors
   }
 }

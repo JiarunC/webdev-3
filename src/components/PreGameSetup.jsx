@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useDomClick } from '../hooks/useDomClick.js'
 import { getSavedAverageForSetting } from '../services/storageService.js'
+import AchievementsModal from './AchievementsModal.jsx'
 import LockedGamesModal from './LockedGamesModal.jsx'
 
 const LENGTH_OPTIONS = [
@@ -29,11 +30,17 @@ export default function PreGameSetup({
   onChangeSpecTier,
   onStartQueue,
   lockedCount,
-  gpuCount,
+  unlockedAchievements,
   isBooting,
 }) {
   const [showLockedModal, setShowLockedModal] = useState(false)
+  const [showAchievementsModal, setShowAchievementsModal] = useState(false)
   const storedAvg = getSavedAverageForSetting(gameLength, difficulty, specTier)
+  const achievementCount = unlockedAchievements ? unlockedAchievements.size : 0
+
+  const achievementsTagRef = useDomClick(() => {
+    setShowAchievementsModal(true)
+  })
 
   const lockedTagRef = useDomClick(() => {
     setShowLockedModal(true)
@@ -50,10 +57,16 @@ export default function PreGameSetup({
         <header className="chassis-bar">
           <h1 className="brand-title">SPEC GUESSER</h1>
           <div className="chassis-specs">
-            <span className="chassis-tag" title="Loaded GPUs" aria-label="Loaded GPUs">
-              <span className="ms-icon" aria-hidden="true">developer_board</span>
-              <span>{gpuCount}</span>
-            </span>
+            <button
+              type="button"
+              ref={achievementsTagRef}
+              className="chassis-tag chassis-tag--clickable chassis-tag--achievements"
+              title="Achievements"
+              aria-label="Achievements"
+            >
+              <span className="ms-icon" aria-hidden="true">trophy</span>
+              <span>{achievementCount}</span>
+            </button>
             <button
               type="button"
               ref={lockedTagRef}
@@ -188,6 +201,13 @@ export default function PreGameSetup({
           key={lockedCount}
           initialTier={specTier}
           onClose={() => setShowLockedModal(false)}
+        />
+      )}
+
+      {showAchievementsModal && (
+        <AchievementsModal
+          unlockedIds={unlockedAchievements}
+          onClose={() => setShowAchievementsModal(false)}
         />
       )}
     </>

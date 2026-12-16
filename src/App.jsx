@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
+import AchievementToastStack from './components/AchievementToastStack.jsx'
 import DebugSidebar from './components/DebugSidebar.jsx'
 import DevConsoleOverlay from './components/DevConsoleOverlay.jsx'
 import DiscoveryStage from './components/DiscoveryStage.jsx'
@@ -7,6 +8,7 @@ import HardwareControls from './components/HardwareControls.jsx'
 import PreGameSetup from './components/PreGameSetup.jsx'
 import RoundScorePanel from './components/RoundScorePanel.jsx'
 import SessionSummary from './components/SessionSummary.jsx'
+import { ACHIEVEMENTS, ACHIEVEMENT_BY_ID } from './data/achievements.js'
 import { loadGpuCatalog } from './data/gpuService.js'
 import { useDomClick } from './hooks/useDomClick.js'
 import { fetchPhase5GameFacts, fetchWrongGuessSnark } from './services/aiService.js'
@@ -18,12 +20,16 @@ import {
   resolveGameForSpecTier,
 } from './services/rawgService.js'
 import {
+  clearAllStorage,
   getDominantGpuBrand,
   getLockedGameIds,
+  getUnlockedAchievementIds,
   prefillAllStorageForTesting,
   recordCompletedSessionScore,
   recordGpuBrandPick,
   saveLockedGame,
+  saveUnlockedAchievementIds,
+  setGpuBrandAffinity,
 } from './services/storageService.js'
 import {
   calculateFinalRoundScore,
@@ -40,6 +46,7 @@ const INITIAL_FIELD_STATUS = {
 const INITIAL_RAM_BOUNDS = { min: 1, max: 64 }
 const INITIAL_DISK_BOUNDS = { min: 1, max: 250 }
 const PRELOAD_BUFFER_TARGET = 3
+const CONSOLE_HISTORY_LIMIT = 10
 
 function isGameMatchingConfig(game, activeDiff, activeSpecTier) {
   if (!game) return false
@@ -82,6 +89,7 @@ export default function App() {
   const [debugMode, setDebugMode] = useState(false)
   const [debugOpen, setDebugOpen] = useState(true)
   const [consoleOpen, setConsoleOpen] = useState(false)
+  const [consoleHistory, setConsoleHistory] = useState([])
 
   const [selectedGpu, setSelectedGpu] = useState(null)
   const [disabledGpuIds, setDisabledGpuIds] = useState(() => new Set())
@@ -99,6 +107,10 @@ export default function App() {
 
   const [lastRoundResult, setLastRoundResult] = useState(null)
   const [binaryLabelsActive, setBinaryLabelsActive] = useState(false)
+  const [unlockedAchievements, setUnlockedAchievements] = useState(() =>
+    getUnlockedAchievementIds()
+  )
+  const [achievementToasts, setAchievementToasts] = useState([])
 
   const usedIdsRef = useRef(new Set())
   const preloadQueueRef = useRef([])
@@ -110,6 +122,51 @@ export default function App() {
   const ramGuessHistoryRef = useRef([])
   const diskGuessHistoryRef = useRef([])
   const pendingNextRoundBinaryRef = useRef(false)
+  const unlockedAchievementsRef = useRef(unlockedAchievements)
+  const toastSeqRef = useRef(0)
+  const noGuessSkipStreakRef = useRef(0)
+
+  const unlockAchievements = useCallback((candidateIds) => {
+    const ids = Array.isArray(candidateIds) ? candidateIds : [candidateIds]
+    const currentSet = unlockedAchievementsRef.current
+    const newlyUnlocked = []
+
+    for (const id of ids) {
+      if (
+        typeof id === 'string' &&
+        ACHIEVEMENT_BY_ID.has(id) &&
+        !currentSet.has(id) &&
+        !newlyUnlocked.some((item) => item.id === id)
+      ) {
+        newlyUnlocked.push(ACHIEVEMENT_BY_ID.get(id))
+      }
+    }
+
+    if (newlyUnlocked.length === 0) return
+
+    const nextSet = saveUnlockedAchievementIds([
+      ...currentSet,
+      ...newlyUnlocked.map((item) => item.id),
+    ])
+    unlockedAchievementsRef.current = nextSet
+    setUnlockedAchievements(nextSet)
+
+    const nextToasts = newlyUnlocked.map((item) => {
+      toastSeqRef.current += 1
+      return {
+        toastId: `ach-toast-${toastSeqRef.current}-${item.id}`,
+        id: item.id,
+        title: item.title,
+        description: item.description,
+        icon: item.icon,
+      }
+    })
+    setAchievementToasts((prev) => [...prev, ...nextToasts])
+  }, [])
+
+  const handleDismissToast = useCallback((toastId) => {
+    setAchievementToasts((prev) => prev.filter((t) => t.toastId !== toastId))
+  }, [])
 
   useEffect(() => {
     targetDiffRef.current = difficulty
@@ -159,13 +216,50 @@ export default function App() {
 
   const handlePrefillStorage = useCallback(() => {
     prefillAllStorageForTesting()
-    setDominantBrand(getDominantGpuBrand())
     setLockVersion((v) => v + 1)
     const lockedNow = getLockedGameIds(targetSpecTierRef.current)
     preloadQueueRef.current = preloadQueueRef.current.filter(
       (g) => g && !lockedNow.has(g.id)
     )
+    unlockAchievements(['know_it_by_heart'])
+  }, [unlockAchievements])
+
+  const handleSetAffinity = useCallback((colorCode) => {
+    setGpuBrandAffinity(colorCode)
   }, [])
+
+  const handleRecordConsoleCommand = useCallback((rawCommand) => {
+    setConsoleHistory((prev) => {
+      if (prev[prev.length - 1] === rawCommand) return prev
+      return [...prev, rawCommand].slice(-CONSOLE_HISTORY_LIMIT)
+    })
+  }, [])
+
+  const handleClearStorage = useCallback(() => {
+    clearAllStorage()
+    const emptySet = new Set()
+    unlockedAchievementsRef.current = emptySet
+    setUnlockedAchievements(emptySet)
+    setAchievementToasts([])
+    setDominantBrand(null)
+    setAverageOutcome(null)
+    setLockVersion((v) => v + 1)
+  }, [])
+
+  const handleAchieveCommand = useCallback(
+    (targetCount) => {
+      if (targetCount === 0) {
+        const cleared = saveUnlockedAchievementIds([])
+        unlockedAchievementsRef.current = cleared
+        setUnlockedAchievements(cleared)
+        setAchievementToasts([])
+        return
+      }
+      const sliceIds = ACHIEVEMENTS.slice(0, targetCount).map((a) => a.id)
+      unlockAchievements(sliceIds)
+    },
+    [unlockAchievements]
+  )
 
   const hasAiFacts = Boolean(aiFacts)
 
@@ -400,6 +494,16 @@ export default function App() {
       )
       pendingNextRoundBinaryRef.current = false
 
+      const activeBrand = getDominantGpuBrand()
+      setDominantBrand(activeBrand)
+      if (
+        activeBrand === 'NVIDIA' ||
+        activeBrand === 'AMD' ||
+        activeBrand === 'Intel'
+      ) {
+        unlockAchievements(['rgb_border'])
+      }
+
       setScreen('playing')
       ensureAiFactsForGame(resolvedGame)
       if (preloadQueueRef.current[0]) {
@@ -407,7 +511,12 @@ export default function App() {
       }
       pumpPreloadQueue(activeDiff, activeTier, currentCatalog)
     },
-    [ensureAiFactsForGame, warmAiFactsInCache, pumpPreloadQueue]
+    [
+      ensureAiFactsForGame,
+      warmAiFactsInCache,
+      pumpPreloadQueue,
+      unlockAchievements,
+    ]
   )
 
   const handleStartQueue = async () => {
@@ -504,6 +613,23 @@ export default function App() {
     if (effectiveDisk !== storageGb) setStorageGb(effectiveDisk)
 
     const submittedGpu = selectedGpu
+    noGuessSkipStreakRef.current = 0
+    const pendingUnlocks = ['first_guess']
+
+    const maxCatalogPerf = gpuCatalog.reduce(
+      (max, g) => Math.max(max, g.relativePerformance),
+      0
+    )
+    const isHighestGpu =
+      submittedGpu.id === gpuCatalog[0]?.id ||
+      (maxCatalogPerf > 0 && submittedGpu.relativePerformance >= maxCatalogPerf)
+    if (
+      isHighestGpu &&
+      effectiveRam === INITIAL_RAM_BOUNDS.max &&
+      effectiveDisk === INITIAL_DISK_BOUNDS.max
+    ) {
+      pendingUnlocks.push('i_wish')
+    }
 
     setLastSubmittedGuess({
       guessGpu: submittedGpu,
@@ -554,6 +680,7 @@ export default function App() {
       )
     ) {
       pendingNextRoundBinaryRef.current = true
+      pendingUnlocks.push('cheap_binary')
     }
 
     if (
@@ -567,6 +694,7 @@ export default function App() {
       )
     ) {
       pendingNextRoundBinaryRef.current = true
+      pendingUnlocks.push('cheap_binary')
     }
 
     const nextFieldStatus = {
@@ -611,8 +739,13 @@ export default function App() {
         priorStreakPhases: streakPhases,
       })
 
+      if (breakdown.streakBonus > 0) {
+        pendingUnlocks.push('streak_bonus')
+      }
+
       const masteredP1P2 = allThreeCorrect && (phase === 1 || phase === 2)
       if (masteredP1P2) {
+        pendingUnlocks.push('know_it_by_heart')
         saveLockedGame(
           {
             id: currentGame.id,
@@ -623,6 +756,8 @@ export default function App() {
         )
         setLockVersion((v) => v + 1)
       }
+
+      unlockAchievements(pendingUnlocks)
 
       const nextTotal = totalScore + breakdown.roundScore
       setTotalScore(nextTotal)
@@ -748,6 +883,8 @@ export default function App() {
       }
     }
 
+    unlockAchievements(pendingUnlocks)
+
     const failedPhase = phase
     setPhase(phase + 1)
 
@@ -772,9 +909,9 @@ export default function App() {
     })
   }
 
-  const handleJumpToPhase = (targetPhase) => {
+  const advanceToPhase = (targetPhase) => {
     const target = Number(targetPhase)
-    if (!target || target <= phase || target > 6) return
+    if (!target || target <= phase || target > 6) return false
     snarkReqIdRef.current += 1
     setIsSnarkLoading(false)
     setSnarkText('')
@@ -782,10 +919,17 @@ export default function App() {
     setLastSubmittedGuess((prev) =>
       prev ? { ...prev, peekedPhaseAfterGuess: target } : null
     )
+    return true
+  }
+
+  const handleJumpToPhase = (targetPhase) => {
+    if (advanceToPhase(targetPhase)) {
+      unlockAchievements(['progress_bar_skip'])
+    }
   }
 
   const handleSkipPhase = () => {
-    handleJumpToPhase(phase + 1)
+    advanceToPhase(phase + 1)
   }
 
   const handleSkipRound = () => {
@@ -795,6 +939,7 @@ export default function App() {
     setSnarkText('')
 
     if (lastSubmittedGuess) {
+      noGuessSkipStreakRef.current = 0
       const scoredPhase =
         lastSubmittedGuess.peekedPhaseAfterGuess || lastSubmittedGuess.phase
       const scoredTime = lastSubmittedGuess.peekedPhaseAfterGuess
@@ -842,6 +987,11 @@ export default function App() {
 
       setScreen('round_result')
       return
+    }
+
+    noGuessSkipStreakRef.current += 1
+    if (noGuessSkipStreakRef.current >= 3) {
+      unlockAchievements(['api_quota_skip'])
     }
 
     const totalTimeSeconds = Math.max(0, Math.round(roundElapsedSec * 10) / 10)
@@ -895,6 +1045,11 @@ export default function App() {
         specTier,
         totalScore
       )
+      const endUnlocks = ['first_game']
+      if (outcome.improved) {
+        endUnlocks.push('most_improved')
+      }
+      unlockAchievements(endUnlocks)
       setAverageOutcome(outcome)
       setScreen('summary')
       return
@@ -925,6 +1080,7 @@ export default function App() {
 
   const handleExitQueue = () => {
     if (gameLength === 'Infinite' && history.length > 0) {
+      unlockAchievements(['first_game'])
       setAverageOutcome({
         saved: false,
         improved: false,
@@ -965,8 +1121,18 @@ export default function App() {
           onClose={() => setConsoleOpen(false)}
           onToggleCheats={handleToggleCheats}
           onPrefillStorage={handlePrefillStorage}
+          onClearStorage={handleClearStorage}
+          onAchieveCommand={handleAchieveCommand}
+          onSetAffinity={handleSetAffinity}
+          commandHistory={consoleHistory}
+          onRecordCommand={handleRecordConsoleCommand}
         />
       )}
+
+      <AchievementToastStack
+        toasts={achievementToasts}
+        onDismissToast={handleDismissToast}
+      />
 
       <main
         className={
@@ -1002,7 +1168,7 @@ export default function App() {
             onChangeSpecTier={setSpecTier}
             onStartQueue={handleStartQueue}
             lockedCount={lockedIds.size}
-            gpuCount={gpuCatalog.length}
+            unlockedAchievements={unlockedAchievements}
             isBooting={isBooting}
           />
         )}
