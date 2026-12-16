@@ -7,6 +7,23 @@ const STREAK_BONUS_BY_PHASE = {
   6: 60,
 }
 
+// Convex decreasing marginal phase deductions for each step past Phase 1:
+// P1->P2: 60, P2->P3: 45, P3->P4: 25, P4->P5: 15, P5->P6: 5
+// Cumulative totals: P1 = 0, P2 = 60, P3 = 105, P4 = 130, P5 = 145, P6 = 150
+export const PHASE_STEP_DEDUCTIONS = [60, 45, 25, 15, 5]
+
+export function calculatePhaseDeduction(finalPhase) {
+  const clampedPhase = Math.max(
+    1,
+    Math.min(6, Math.round(Number(finalPhase) || 1))
+  )
+  let deduction = 0
+  for (let step = 0; step < clampedPhase - 1; step += 1) {
+    deduction += PHASE_STEP_DEDUCTIONS[step] || 0
+  }
+  return deduction
+}
+
 export const BINARY_CHANNEL_LABELS = {
   GPU: '01000111 01010000 01010101',
   RAM: '01010010 01000001 01001101',
@@ -210,8 +227,8 @@ export function calculateFinalRoundScore({
 
   const accuracyPoints = gpuPoints + memPoints + storagePoints
 
-  // 2. Phase deduction: 50 pts per phase beyond Phase 1
-  const phaseDeduction = (finalPhase - 1) * 50
+  // 2. Decreasing marginal phase deduction (60, 45, 25, 15, 5; max 150 at Phase 6)
+  const phaseDeduction = calculatePhaseDeduction(finalPhase)
 
   // 3. Relaxed per-round time deduction: 1 pt per second, capped at 120 pts per round
   const totalTimeSeconds = Math.max(0, Math.round(roundTimeSeconds * 10) / 10)

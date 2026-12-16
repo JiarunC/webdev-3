@@ -968,7 +968,13 @@ export default function App() {
         />
       )}
 
-      <main className="queue-shell">
+      <main
+        className={
+          screen === 'loading_game'
+            ? 'queue-shell queue-shell--loading'
+            : 'queue-shell'
+        }
+      >
         {screen === 'playing' && currentGame && (
           <svg
             key={`perimeter-round-${roundIndex}-${currentGame.id}`}
@@ -1002,7 +1008,7 @@ export default function App() {
         )}
 
         {screen === 'loading_game' && (
-          <div className="loading-rack" role="status">
+          <div className="loading-rack loading-rack--loading" role="status">
             <span className="ms-icon loading-icon" aria-hidden="true">
               radar
             </span>
@@ -1017,8 +1023,16 @@ export default function App() {
             </span>
             <h1 className="loading-title">ERROR</h1>
             <p className="loading-sub">{errorMessage}</p>
-            <button type="button" ref={retryBtnRef} className="primary-action-btn">
-              <span>BACK</span>
+            <button
+              type="button"
+              ref={retryBtnRef}
+              className="primary-action-btn"
+              aria-label="Back"
+              title="Back"
+            >
+              <span className="ms-icon" aria-hidden="true">
+                arrow_back
+              </span>
             </button>
           </div>
         )}

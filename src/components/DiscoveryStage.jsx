@@ -331,12 +331,22 @@ export default function DiscoveryStage({
               </div>
             </div>
 
-            <div className="ai-facts-module">
+            <div
+              className="ai-facts-module"
+              role="region"
+              aria-label="AI Facts"
+            >
               <div className="ai-channels-list">
                 {PHASE_5_PROMPTS.map((preset, idx) => {
                   const loadedItem = aiFacts?.[idx]
                   return (
-                    <div key={preset.id} className="ai-channel-card">
+                    <div
+                      key={preset.id}
+                      className="ai-channel-card"
+                      role="group"
+                      title={preset.label}
+                      aria-label={preset.label}
+                    >
                       <span className="ms-icon ai-channel-icon" aria-hidden="true">
                         {preset.icon}
                       </span>
@@ -365,7 +375,9 @@ export default function DiscoveryStage({
                       ? 'ai-channel-card ai-channel-card--desc'
                       : 'ai-channel-card'
                   }
+                  role="group"
                   title="Game Description"
+                  aria-label="Game Description"
                 >
                   <span className="ms-icon ai-channel-icon" aria-hidden="true">
                     subject

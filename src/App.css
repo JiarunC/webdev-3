@@ -106,6 +106,20 @@
   padding: 16px;
 }
 
+.queue-shell--loading {
+  animation: loading-border-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes loading-border-pulse {
+  0%,
+  100% {
+    border-color: var(--border-primary);
+  }
+  50% {
+    border-color: #6f5685;
+  }
+}
+
 /* Short bright line segment traveling once around the game panel border per phase load */
 .panel-perimeter-svg {
   position: absolute;
@@ -1460,6 +1474,10 @@
   border: 1px solid var(--border-primary);
   align-items: center;
   text-align: center;
+}
+
+.loading-rack--loading {
+  animation: loading-border-pulse 1.5s ease-in-out infinite;
 }
 
 .loading-icon {

@@ -546,7 +546,13 @@ export default function HardwareControls({
           <span>ROUND</span>
         </button>
 
-        <div className="snark-readout-box" aria-live="polite">
+        <div
+          className="snark-readout-box"
+          role="status"
+          aria-live="polite"
+          aria-label="AI Roast"
+          title="AI Roast"
+        >
           {(isSnarkLoading || snarkText) && (
             <>
               <span className="ms-icon snark-icon" aria-hidden="true">
