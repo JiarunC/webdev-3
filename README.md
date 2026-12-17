@@ -7,7 +7,7 @@
 - The base game is relatively simple.
 - It is designed for users to learn to play simply by playing, with achievements to guide them.
 
-> ***Some features are not immediately visible and requires playing and getting achievements to unlock.***
+> ***Some features are not immediately visible and require playing and getting achievements to unlock.***
 >
 > ***To help with grading, the following commands will allow you to experience the features without playing for too long.***
 
