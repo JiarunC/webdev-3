@@ -22,7 +22,7 @@
 | Command | Description |
 | :--- | :--- |
 | `Cheats` | Opens debug menu with correct answers |
-| `Prefill` | Fills (overwrites) localStorage with some data <br/>(Locked Games & Achievements & Lifetime Averages) |
+| `Prefill` | Fills (overwrites) localStorage with some data <br/>(Locked Games & Lifetime Averages) <br/> (triggers a relevant achievement, but does not overwrite achievements) |
 | `SetAffinity r` | Sets round start trace color to red, <br/>but if further guesses are made before next round start, <br/>the set color might change to something different |
 | `SetAffinity g` | Green |
 | `SetAffinity b` | Blue |
