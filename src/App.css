@@ -2033,6 +2033,7 @@
 
 .history-row > span:not(.history-title) {
   line-height: 1;
+  white-space: nowrap;
   text-box-trim: trim-both;
   text-box-edge: cap alphabetic;
 }
@@ -2863,7 +2864,7 @@
   }
 
   .history-row {
-    grid-template-columns: 24px minmax(0, 1fr) auto auto;
+    grid-template-columns: 24px minmax(0, 1fr) 74px 60px;
     gap: 8px;
     padding: 8px 10px;
     font-size: 12.5px;
